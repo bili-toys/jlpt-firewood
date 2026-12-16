@@ -41,5 +41,5 @@ addEventListener('keydown',e=>{if(!G)return;if(G.st==='log'&&(e.key==='ArrowLeft
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了，重新加载就能继续。<br>劈过的词都已保存。'));
 sndIcon();lvs();$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED)}catch(e){console.error(e);fail('这台设备打不开三维画面（WebGL）。<br>请更新浏览器，或换一个再试。');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
-window.__t={get G(){return G},D,rot};
+if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D,rot};
 })();
