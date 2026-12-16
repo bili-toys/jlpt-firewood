@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="icon" href="data:,">
+<meta name="theme-color" content="#5f7a3c"><title>一柴一会 · JLPT 单词</title>
+<style>
+:root{--ink:#33241a;--paper:#f7eeda;--red:#b5402f;--gold:#d9a24a;--min:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Songti SC","Noto Serif SC",serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#5f7a3c;color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Hiragino Sans","Noto Sans SC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app{position:fixed;inset:0;overflow:clip}#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#cv:active{cursor:grabbing}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#hud{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;align-items:center;gap:8px;pointer-events:none;color:#fffaf0;z-index:2}#hud button{pointer-events:auto}
+#prog{display:flex;gap:4px;align-items:flex-end;height:26px;background:#33241a99;border-radius:10px;padding:6px 10px;box-sizing:content-box}#prog i{width:7px;height:18px;border-radius:2px;background:#fffaf033}#prog i.on{background:#f0c98c}#prog i.twice{background:#d98a5a}#prog i.now{background:#fffaf099}
+.gap{flex:1}.tool{width:44px;height:44px;border-radius:12px;background:#33241a99;display:flex;align-items:center;justify-content:center}
+#word{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 66px);text-align:center;pointer-events:none;opacity:0;transform:translateY(-8px);transition:opacity .3s,transform .3s;z-index:2}#word.on{opacity:1;transform:none}
+#word div{display:inline-block;background:var(--paper);border-radius:6px;padding:8px 24px 9px;box-shadow:0 4px 0 #0003,0 10px 26px #0004;min-width:150px;max-width:calc(100% - 32px)}#word b{display:block;font:700 34px/1.25 var(--min)}#word span{color:var(--red);font:600 18px/1.4 var(--min)}#word small{display:block;font-size:15.5px;line-height:1.5}#word .q{color:#7d6654;font-size:13.500px}
+#bottom{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);padding:0 16px;text-align:center;z-index:2;pointer-events:none}
+#hint{display:inline-block;background:#33241ab8;color:#fffaf0;border-radius:99px;padding:8px 18px;font-size:14.5px;transition:opacity .3s}#hint.off{opacity:0}
+#grade{display:none;gap:10px;max-width:430px;margin:auto;pointer-events:auto}#grade.on{display:flex;animation:up .3s}@keyframes up{from{transform:translateY(20px);opacity:0}}
+#grade button{flex:1;min-height:62px;border-radius:16px;font:700 19px/1.2 var(--min);box-shadow:0 4px 0 #0004}#grade button:active{transform:translateY(3px);box-shadow:0 1px 0 #0004}#grade small{display:block;font:500 12.5px/1.5 -apple-system,"PingFang SC",sans-serif;opacity:.8}#bad{background:var(--paper)}#good{background:var(--red);color:#fffaf0}
+.over{position:absolute;inset:0;z-index:4;transition:opacity .6s,visibility .6s}.over.off{opacity:0;visibility:hidden}
+#title{display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8vh) 20px calc(env(safe-area-inset-bottom,0px) + 26px);text-align:center;background:linear-gradient(#2c3a2400 55%,#22301ccc 86%)}
+#title h1{font:800 clamp(48px,14vw,76px)/1.15 var(--min);letter-spacing:.08em;text-indent:.08em;color:#fffaf0;text-shadow:0 2px 14px #23301c99,0 2px 2px #23301c88}#title p{color:#fffaf0;text-shadow:0 1px 6px #000a;margin-bottom:14px}.box{width:100%;max-width:380px}
+.lvs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lvs button{min-height:60px;border-radius:14px;background:#f7eedaee;font:800 20px/1.1 var(--min);box-shadow:0 3px 0 #0004}.lvs small{display:block;font:500 12px/1.7 -apple-system,"PingFang SC",sans-serif;color:#7d6654}.lvs .on{box-shadow:0 3px 0 #0004,inset 0 0 0 3px var(--red)}
+.big{display:block;width:100%;min-height:56px;border-radius:16px;background:var(--red);color:#fffaf0;font:700 19px/1 var(--min);letter-spacing:.16em;text-indent:.16em;box-shadow:0 4px 0 #6d2217;margin-top:12px;flex:none}.big:active{transform:translateY(3px);box-shadow:0 1px 0 #6d2217}.big:disabled{opacity:.6}
+#end{display:flex;align-items:flex-end;justify-content:center;pointer-events:none}#end>div{pointer-events:auto;width:100%;max-width:460px;max-height:56%;display:flex;flex-direction:column;background:linear-gradient(#140f1400,#140f14d9 13%,#140f14f2);padding:34px 16px calc(env(safe-area-inset-bottom,0px) + 14px);color:#fbeeda;text-align:center}
+#end h2{font:700 24px/1.4 var(--min)}#end p{font-size:14px;color:#e2c9a8;margin-bottom:10px}.list{overflow-y:auto;min-height:88px;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;text-align:left}.row{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border-radius:10px;background:#fff3dc1c;padding:6px 12px}.row b{font:700 18px/1.3 var(--min)}.row span{color:#ffc38a;font-size:14px}.row small{margin-left:auto;text-align:right;font-size:13.5px}.row.m{box-shadow:inset 4px 0 0 #ff9a4a}
+.link{min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:4px;flex:none}
+#fail{background:#33241a;color:#fffaf0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;z-index:9}#fail .big{max-width:200px}
+@media(max-height:640px){#word{top:calc(env(safe-area-inset-top,0px) + 58px)}#word b{font-size:27px}#word div{padding:5px 20px 6px}#end>div{max-height:62%}}
+@media(min-width:800px){#word{top:22px}}
+</style></head><body><div id="app"><canvas id="cv" tabindex="0" aria-label="木头。左右方向键转动，空格劈开"></canvas>
+<div id="hud"><div id="prog"></div><div class="gap"></div><button class="tool" id="snd" aria-label="声音"></button><button class="tool" id="home" aria-label="回标题"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 5l8 6.500M6.500 10v9h11v-9"/></svg></button></div>
+<div id="word" aria-live="polite"><div></div></div>
+<div id="bottom"><div id="hint" class="off"></div><div id="grade"><button id="bad">忘了<small>晾一会儿再劈</small></button><button id="good">记得<small>码进柴堆</small></button></div></div>
+<div class="over" id="title"><h1>一柴一会</h1><div class="box"><p>每个单词一块柴。<br>先在心里想好意思，再劈开看。</p><div class="lvs" id="lvs"></div><button class="big" id="go" disabled>拿起斧头</button></div></div>
+<div class="over off" id="end"><div></div></div>
+<div class="over off" id="fail"><p></p><button class="big" onclick="location.reload()">重新加载</button></div></div>
+<script src="js/three.min.js"></script><script src="js/words.js"></script><script src="js/rules.js"></script><script src="js/wood.js"></script><script src="js/yard.js"></script><script src="js/game.js"></script></body></html>
