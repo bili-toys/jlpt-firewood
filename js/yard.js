@@ -1,8 +1,8 @@
 /* 院子：场景、斧头、木头动画、天色、篝火。不知道选词和进度。
-   Yard.init(canvas) log(词,{r,h}) chop(屏幕x,y,落斧回调) aim(x,y) spin(角) fling(角速度) board(词,读音,意思) gather() dusk(0~1) pose(名) fire(开) */
+   Yard.init(canvas) log(词,{r,h}) chop(屏幕x,y,落斧回调) aim(x,y) spin(角) fling(角速度) board(词,读音,意思) gather() stock(块数) dusk(0~1) pose(名) fire(开) */
 const Yard=(()=>{
-const T=THREE,TOP=.8;let G,S,C,cv,cur=null,stand=[],fallen=[],plank=null,line,vel=0,stop=0,piled=[],fx,tw=[],axe,axeIn,scene,glow,flames=[],sparks,W=1,HH=1,t=0,last=0,shake=0,pu=0,pv=0,ro=0,rv=0,slo=0,still=false,paused=false,fireOn=0,k=0,kTo=0,seed=1,slow=0,bad=0;
-const E={out:x=>1-(1-x)**3,in:x=>x*x*x,io:x=>x<.5?4*x**3:1-(2-2*x)**3/2,lin:x=>x,back:x=>1+2.2*(x-1)**3+1.2*(x-1)**2};
+const T=THREE,TOP=.8;let G,S,C,cv,cur=null,stand=[],fallen=[],plank=null,line,vel=0,stop=0,fx,tw=[],axe,axeIn,scene,glow,flames=[],sparks,W=1,HH=1,t=0,last=0,shake=0,pu=0,pv=0,ro=0,rv=0,slo=0,still=false,paused=false,fireOn=0,k=0,kTo=0,seed=1,slow=0,bad=0;
+const E={out:x=>1-(1-x)**3,in:x=>x*x*x,in2:x=>x*x,io:x=>x<.5?4*x**3:1-(2-2*x)**3/2,lin:x=>x,back:x=>1+2.2*(x-1)**3+1.2*(x-1)**2};
 const anim=(d,f,e='out',delay=0)=>new Promise(r=>{tw.push({t:-delay,d,f,e:E[e],r})});
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},rr=(a,b)=>a+Math.random()*(b-a);
 const std=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:1,...o}),col=(a,b,x)=>new T.Color(a).lerp(new T.Color(b),x);
@@ -28,8 +28,8 @@ function free(o){S.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();c
 // 用世界坐标的多边形造一块，立在墩子上
 function part(world,h,R,ink){const c=Wood.centre(world),poly=world.map(q=>({...q,x:q.x-c.x,z:q.z-c.z})),g=new T.Group(),m=Wood.piece(poly,h,R);m.position.y=-h/2;g.add(m);if(ink){const k=new T.Mesh(capGeo(poly,h/2+.003,R),ink);k.receiveShadow=true;g.add(k)}g.position.set(c.x,TOP+h/2,c.z);g.userData={poly,h,R,y0:TOP+h/2,c:false,px:0,pz:0,prop:true};S.add(g);return g}
 const world=g=>Wood.turned(g.userData.poly,g.rotation.y,g.position.x,g.position.z);
-async function log(word,{r,h}){const ink=Wood.brand([{text:word,size:word.length>3?130:word.length>2?150:190,y:256,bold:true,fit:440}]);ink.userData.own=true;const poly=Wood.section(r,28,.06,++seed);cur={r,h,ink,whole:Wood.area(poly)};const g=part(poly,h,r,ink);g.userData.ring=true;stand=[g];vel=0;const y=TOP+h/2,z=rr(-.35,.35);
-  await anim(.36,q=>{g.position.y=y+(1-q)*2.6;g.rotation.x=(1-q)*.3;g.rotation.z=(1-q)*z},'in');punch(.5+r*1.2,0);fx.dust(0,TOP+.06,0,5,.35+r*.3,1.3);puff(0,TOP,0,3+r*5|0,.5);anim(.2,q=>{const b=Math.sin(q*3.14);g.scale.set(1+b*.03,1-b*.05,1+b*.03)},'lin')}
+async function log(word,{r,h},onLand){const ink=Wood.brand([{text:word,size:word.length>3?130:word.length>2?150:190,y:256,bold:true,fit:440}]);ink.userData.own=true;const poly=Wood.section(r,28,.06,++seed);cur={r,h,ink,whole:Wood.area(poly)};const g=part(poly,h,r,ink);g.userData.ring=true;stand=[g];vel=0;const y=TOP+h/2,z=rr(-.35,.35);
+  await anim(.26,q=>{g.position.y=y+(1-q)*1.55;g.rotation.x=(1-q)*.3;g.rotation.z=(1-q)*z},'in2');onLand&&onLand();punch(.5+r*1.2,0);fx.dust(0,TOP+.06,0,5,.35+r*.3,1.3);puff(0,TOP,0,3+r*5|0,.5);anim(.12,q=>{const b=Math.sin(q*3.14);g.scale.set(1+b*.02,1-b*.03,1+b*.02)},'lin')}
 // 转：墩子连同上面的木头一起转；fling 松手后带惯性
 function spin(a){if(!a)return;block.rotation.y+=a;const c=Math.cos(a),n=Math.sin(a);for(const g of stand){const{x,z}=g.position;g.position.x=x*c+z*n;g.position.z=-x*n+z*c;g.rotation.y+=a;const u=g.userData;if(u.px||u.pz){const p=u.px,q=u.pz;u.px=p*c+q*n;u.pz=-p*n+q*c}}}
 /* 劈开就不会再合上：每两块之间至少留 GAP 的缝，不够就互相推开。推开量存在 px/pz，由主循环慢慢走完 */
@@ -79,35 +79,49 @@ const TILT=.055;function crack(t){const g=t.g,u=g.userData,w=t.w,dx=t.x-g.positi
   anim(.2,q=>{for(const a of hinge)a.rotation.z=-a.userData.s*TILT*q},'back')}
 // 倒下去：朝外翻 90 度，树皮着地，劈面朝上
 const Q1=new T.Quaternion(),Q2=new T.Quaternion(),UP=new T.Vector3(0,1,0),AX=new T.Vector3();
-async function topple(o,s){const u=o.userData,x0=o.position.x,z0=o.position.z,y0=o.position.y;let d=0,best=1e9;// 往空的地方倒，不从还立着的柴里穿过去
+const landed=()=>Promise.all(fallen.map(o=>o.userData.land));
+function topple(o,s){return o.userData.land=tip(o,s)}
+async function tip(o,s){const u=o.userData,x0=o.position.x,z0=o.position.z,y0=o.position.y;let d=0,best=1e9;// 往空的地方倒，不从还立着的柴里穿过去
   for(let i=0;i<24;i++){const a=i/24*6.2832+rr(-.12,.12),cx=Math.cos(a),cz=Math.sin(a);let m=-.35*cx*s-.3*cz+(cz<-.3?.5:0);for(const g of stand){const x=g.position.x+g.userData.px-x0,z=g.position.z+g.userData.pz-z0,l=Math.hypot(x,z)||1;m+=3*Math.max(0,(cx*x+cz*z)/l)}for(const f of fallen){const k=Math.abs(Math.atan2(Math.sin(f.userData.dir-a),Math.cos(f.userData.dir-a)));m+=.8*Math.max(0,1-k/.8)}if(m<best){best=m;d=a}}
   const dx=Math.cos(d),dz=Math.sin(d),rest=Math.max(...u.poly.map(q=>q.x*dx+q.z*dz))*.95,far=1.12+u.h/2+rr(0,.22),yaw=rr(-.3,.3);u.dir=d;u.down=false;fallen.push(o);AX.set(dz,0,-dx);const ax=AX.clone();
   const set=(tip,y,k)=>{Q1.setFromAxisAngle(ax,tip);Q2.setFromAxisAngle(UP,k*yaw);o.quaternion.copy(Q2).multiply(Q1);o.position.set(x0+(dx*far-x0)*k,y,z0+(dz*far-z0)*k)};
-  await anim(.46,q=>set(1.5708*Math.min(1,q*1.12),y0+(rest-y0)*q*q+Math.sin(q*3.14)*.3,q),'lin');u.down=true;puff(dx*far,rest*.4,dz*far,5,.5);fx.dust(dx*far,.12,dz*far,3,.5,.8);punch(.5,0);dispatchEvent(new CustomEvent('woodland',{detail:Wood.area(u.poly)}));
-  await anim(.17,q=>{o.position.y=rest+Math.sin(q*3.14)*.09},'lin');await anim(.1,q=>{o.position.y=rest+Math.sin(q*3.14)*.025},'lin')}
+  await anim(.38,q=>set(1.5708*Math.min(1,q*1.12),y0+(rest-y0)*q*q+Math.sin(q*3.14)*.3,q),'lin');u.down=true;puff(dx*far,rest*.4,dz*far,5,.5);fx.dust(dx*far,.12,dz*far,3,.5,.8);punch(.5,0);dispatchEvent(new CustomEvent('woodland',{detail:Wood.area(u.poly)}));
+  anim(.09,q=>{o.position.y=rest+Math.sin(q*3.14)*.045},'lin')}
 /* ---------- 词板：劈完以后立在墩子上 ---------- */
 async function board(word,read,mean){const b=new T.Group(),m=new T.Mesh(new T.BoxGeometry(2.5,1.4,.09),Wood.mats().plank);m.castShadow=m.receiveShadow=true;const same=read===word,k=Wood.brand([{text:word,size:same?220:190,y:same?200:170,bold:true,fit:900},...(same?[]:[{text:read,size:92,y:318,bold:true,fit:900,color:'#a8321f'}]),{text:mean,size:94,y:same?430:456,sans:true,bold:true,fit:930,wrap:mean.length>14}],{w:1024,h:573});k.userData.own=true;const f=new T.Mesh(new T.PlaneGeometry(2.5,1.4),k);f.position.z=.048;b.add(m,f);b.userData.prop=true;S.add(b);plank=b;
-  await anim(.42,q=>{b.position.set(0,TOP+.1+.56*q,.12);b.rotation.x=-1.45+.83*q;b.scale.setScalar(.55+.45*q)},'back')}
-/* ---------- 收拾：地上的柴码到后面，词板收走 ---------- */
-const COL=7,MAX=45,cols=new Array(COL).fill(0);
-// 给一块柴找位置：最长的劈面朝下躺平，码到目前最矮的一列上
-function berth(poly){let e=0,a=0,k=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length],l=Math.hypot(q.x-p.x,q.z-p.z);if(p.cut&&l>e){e=l;k=i;a=Math.atan2(q.z-p.z,q.x-p.x)}});let t=Wood.turned(poly,a);if(t[k].z<0){a+=Math.PI;t=Wood.turned(poly,a)}
-  const X=t.map(p=>p.x),Z=t.map(p=>p.z),w=Math.max(...X)-Math.min(...X),sc=Math.min(.62,.54/w),c=cols.indexOf(Math.min(...cols)),y=cols[c]+Math.max(...Z)*sc;cols[c]+=(Math.max(...Z)-Math.min(...Z))*sc*.94;return{yaw:a+rr(-.05,.05),sc,x:-1.75+c*.57+rr(-.02,.02),y:.02+y,z:-2.7+rr(-.06,.06)}}
-async function gather(){const b=plank,ps=fallen;plank=null;fallen=[];const jobs=[];if(b)jobs.push(anim(.3,q=>{b.position.y=TOP+.66+q*.5;b.position.z=.12-q*1.2;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
-  const n=piled.length,k=new T.Quaternion(),lie=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);piled.push(...ps);
-  ps.forEach((o,i)=>{const at=n+i,a=o.position.clone(),q0=o.quaternion.clone(),{yaw,sc,x,y,z}=berth(o.userData.poly),q1=lie.clone().multiply(k.setFromAxisAngle(UP,yaw));
-    jobs.push(anim(.55,q=>{o.position.set(a.x+(x-a.x)*q,a.y+(y-a.y)*q+Math.sin(q*3.14)*1.5,a.z+(z-a.z)*q);o.quaternion.slerpQuaternions(q0,q1,q);o.scale.setScalar(at<MAX?1-(1-sc)*q:Math.max(.01,1-q))},'io',i*.045).then(()=>{dispatchEvent(new CustomEvent('woodstack',{detail:i}));if(at>=MAX){piled.splice(piled.indexOf(o),1);free1(o)}}))});
-  await Promise.all(jobs)}
-/* ---------- 柴垛：以前劈过的柴，十根一垛，一直留在院子里。stock(总根数, 新添的几根会落下来) ---------- */
-const SPOT=[[-1.75,-4.3],[-.5,-4.35],[.75,-4.3],[-2.35,-5.3],[-1.1,-5.4],[.15,-5.35],[1.4,-5.3],[-3,-6.4],[-1.75,-6.5],[-.5,-6.45],[.75,-6.4],[-4.2,-5.6]],PYR=[[0,0],[1,0],[2,0],[3,0],[.5,1],[1.5,1],[2.5,1],[1,2],[2,2],[1.5,3]],FULL=SPOT.length*10;let heap;
-function stock(total,fresh=0){const n=Math.min(FULL,Math.max(0,total|0)),M=Wood.mats(),D=new T.Object3D();if(!heap){const g=new T.CylinderGeometry(.145,.145,.78,9);g.rotateX(Math.PI/2);heap=new T.InstancedMesh(g,[M.bark,M.end,M.end],FULL);heap.castShadow=heap.receiveShadow=true;heap.frustumCulled=false;S.add(heap)}
-  const put=(i,up)=>{const[x,z]=SPOT[i/10|0],[a,b]=PYR[i%10],j=Math.sin(i*12.9)*.5;D.position.set(x+(a-1.5)*.285,.15+b*.245+up,z+j*.07);D.rotation.set(0,j*.08,i*2.4);D.scale.setScalar(1+j*.1);D.updateMatrix();heap.setMatrixAt(i,D.matrix);heap.instanceMatrix.needsUpdate=true};
-  const from=still||total>FULL?n:Math.max(0,n-fresh);for(let i=0;i<from;i++)put(i,0);heap.count=from;
-  for(let i=from;i<n;i++)anim(.3,q=>{heap.count=Math.max(heap.count,i+1);put(i,(1-q)*1.6)},'in',.15+(i-from)*.07).then(()=>dispatchEvent(new CustomEvent('woodstack',{detail:i})))}
+  await anim(.26,q=>{b.position.set(0,TOP+.1+.56*q,.12);b.rotation.x=-1.45+.83*q;b.scale.setScalar(.55+.45*q)},'out')}
+/* ---------- 柴堆：全程只有这一套 ----------
+   劈下来的每一块都飞到自己的位置，落定时换成同样大小的成品劈柴，之后不再动、不清空。
+   左右各一垛，中间留空；一垛前后 3 排，每排 6 列 6 层，先码满前排。第 k 块的位置只由 k 决定，所以存档只记总块数。 */
+const ROWS=3,CAP=2*36*ROWS,SX=1.55,SZ=-3.65,DZ=.9,CW=.18,CH=.145;let heap=null,shadows=[],stackN=0;
+const hash=k=>{const x=Math.sin(k*12.9898+4.1)*43758.5453;return x-Math.floor(x)};
+function slot(k){const s=k%2?1:-1,m=k>>1,r=m/36|0,l=(m%36)/6|0,c=m%6;return{x:s*SX+(c-2.5)*.205,y:.095+l*.165,z:SZ-r*DZ+(hash(k)-.5)*.07,len:.72+hash(k+500)*.12,roll:(hash(k+900)-.5)*.105,kind:hash(k+70)<.5?0:1,flip:hash(k+33)<.5?0:Math.PI}}
+// 成品劈柴：四边形截面，一条边是树皮，其余是劈面；长 1，长轴沿 z
+function billet(pts,bark){const p=[],c=[],C={f:new T.Color('#dcaa70'),e:new T.Color('#c48c50'),b:new T.Color('#63432c')},tri=(q,k)=>{for(const v of q){p.push(...v);c.push(C[k].r,C[k].g,C[k].b)}},n=pts.length,v=(i,z)=>[pts[i][0],pts[i][1],z];
+  for(let i=0;i<n;i++){const j=(i+1)%n,k=i===bark?'b':'f';tri([v(i,-.5),v(j,-.5),v(j,.5),v(i,-.5),v(j,.5),v(i,.5)],k)}for(let i=1;i<n-1;i++){tri([v(0,.5),v(i,.5),v(i+1,.5)],'e');tri([v(0,-.5),v(i+1,-.5),v(i,-.5)],'e')}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();return g}
+function makeHeap(){const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),a=CW/2,b=CH/2;heap=[billet([[-a,-b],[a,-b*.9],[a*.62,b],[-a*.74,b*.86]],2),billet([[-a,-b*.9],[a*.9,-b],[a,b*.7],[-a*.35,b]],3)].map(g=>{const o=new T.InstancedMesh(g,m,CAP);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;S.add(o);return o});
+  const c=mk(128,96),d=c.getContext('2d'),q=d.createRadialGradient(64,64,10,64,64,62);q.addColorStop(0,'#2a1a0eff');q.addColorStop(.62,'#2a1a0ecc');q.addColorStop(1,'#2a1a0e00');d.scale(1,.75);d.fillStyle=q;d.fillRect(0,0,128,128);const x=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),g=new T.PlaneGeometry(1.4,1.05);g.rotateX(-Math.PI/2);
+  for(let r=0;r<ROWS;r++)for(const s of[-1,1]){const o=new T.Mesh(g,x);o.position.set(s*SX,.012,SZ-r*DZ);o.userData.from=r*72+(s>0?1:0);S.add(o);shadows.push(o)}}
+const HD=new (T.Object3D)();function setBillet(k,on){const s=slot(k),o=heap[s.kind];HD.position.set(s.x,s.y,s.z);HD.rotation.set(0,s.flip,s.roll);HD.scale.set(1,1,on?s.len:0);if(!on)HD.scale.setScalar(0);HD.updateMatrix();o.setMatrixAt(k,HD.matrix);o.instanceMatrix.needsUpdate=true;for(const w of shadows)if(w.userData.from===k)w.visible=on}
+// 直接摆成 n 块的样子，没有动画
+function stock(n){if(!heap)makeHeap();stackN=Math.min(CAP,Math.max(0,n|0));for(let k=0;k<CAP;k++)setBillet(k,k<stackN)}
+/* 收柴：词板先收走，碎柴再左右分流入垛。全部落定才算完。
+   SHRINK：飞行的最后多少秒里收成成品的大小 */
+const FLY=.36,SHRINK=.1;
+async function gather(){const b=plank,ps=fallen;plank=null;fallen=[];const jobs=[];if(b)jobs.push(anim(.18,q=>{b.position.y=TOP+.66-q*.35;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
+  let ink=null;ps.forEach((o,i)=>{const full=stackN+i>=CAP,k=full?CAP-72+((stackN+i)%72):stackN+i,s=slot(k),{poly,h}=o.userData;
+    for(const c of o.children.slice())if(c.material.userData&&c.material.userData.own){ink=c.material;o.remove(c);c.geometry.dispose()}// 残字不带进柴垛
+    // 最长的劈面朝下，量出躺平以后的宽和高
+    let e=0,a=0,n=0;poly.forEach((p,j)=>{const q=poly[(j+1)%poly.length],l=Math.hypot(q.x-p.x,q.z-p.z);if(p.cut&&l>e){e=l;n=j;a=Math.atan2(q.z-p.z,q.x-p.x)}});let t=Wood.turned(poly,a);if(t[n].z<0){a+=Math.PI;t=Wood.turned(poly,a)}const X=t.map(p=>p.x),Z=t.map(p=>p.z),w=Math.max(...X)-Math.min(...X),d=Math.max(...Z)-Math.min(...Z);
+    // 外层管飞行和缩放，里层只管把劈面转到下面，这样可以沿宽、高、长分别缩放
+    const g=new T.Group(),q0=o.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(UP,-a)),q1=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2),p0=o.position.clone();g.userData.prop=true;S.remove(o);o.position.set(0,0,0);o.quaternion.setFromAxisAngle(UP,a);g.add(o);g.position.copy(p0);g.quaternion.copy(q0);S.add(g);
+    const z=full?SZ-ROWS*DZ:s.z,T0=1-SHRINK/FLY;jobs.push(anim(FLY,r=>{const q=E.io(r),v=Math.max(0,(r-T0)/(1-T0));g.position.set(p0.x+(s.x-p0.x)*q,p0.y+(s.y-p0.y)*q+Math.sin(q*Math.PI)*.65,p0.z+(z-p0.z)*q);g.quaternion.slerpQuaternions(q0,q1,q);g.scale.set(1+(CW/w-1)*v,1+(s.len/h-1)*v,1+(CH/d-1)*v)},'lin',.12+i*.025).then(()=>{S.remove(g);o.traverse(m=>m.geometry&&m.geometry.dispose());if(!full)setBillet(k,true);dispatchEvent(new CustomEvent('woodstack',{detail:i}))}))});
+  if(ink){ink.map.dispose();ink.dispose()}stackN=Math.min(CAP,stackN+ps.length);await Promise.all(jobs)}
 /* ---------- 篝火 ---------- */
-let block,pit;function fire(on){if(!!fireOn!==!!on)glow.intensity=0;fireOn=on?1:0;block.visible=!on;fx.clear();line.visible=false;if(pit){free(pit);pit=null}if(on){pit=new T.Group();for(let i=0;i<6;i++){const a=i/6*6.283,m=piled.pop()||part(Wood.split(Wood.section(.5,20,.05,i+3),0,1)[0],1.1,.5);m.position.set(Math.cos(a)*.34,.34,Math.sin(a)*.34);m.quaternion.identity();m.rotation.order='YXZ';m.rotation.set(.62,-a-Math.PI/2,0);m.scale.setScalar(.6);pit.add(m)}for(let i=0;i<11;i++){const a=i/11*6.283;const s=add(new T.SphereGeometry(.17,7,5),std('#77727a',{flatShading:true}),Math.cos(a)*.86,.06,Math.sin(a)*.86,pit);s.scale.y=.7;s.rotation.y=i}S.add(pit)}}
+let block,pit;function fire(on){if(!!fireOn!==!!on)glow.intensity=0;fireOn=on?1:0;block.visible=!on;fx.clear();line.visible=false;if(pit){free(pit);pit=null}if(on){pit=new T.Group();for(let i=0;i<6;i++){const a=i/6*6.283,m=part(Wood.split(Wood.section(.5,20,.05,i+3),0,1)[0],1.1,.5);m.position.set(Math.cos(a)*.34,.34,Math.sin(a)*.34);m.quaternion.identity();m.rotation.order='YXZ';m.rotation.set(.62,-a-Math.PI/2,0);m.scale.setScalar(.6);pit.add(m)}for(let i=0;i<11;i++){const a=i/11*6.283;const s=add(new T.SphereGeometry(.17,7,5),std('#77727a',{flatShading:true}),Math.cos(a)*.86,.06,Math.sin(a)*.86,pit);s.scale.y=.7;s.rotation.y=i}S.add(pit)}}
 // 重来：取消所有进行中的动画（它们的后续步骤不再执行），清掉全部木头
-function reset(){tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);piled.length=0;cols.fill(0);stand=[];fallen=[];plank=cur=null;axe.visible=false;shake=vel=stop=slo=pu=pv=ro=rv=0;lift.n++;fire(false)}
+function reset(){tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);stand=[];fallen=[];plank=cur=null;axe.visible=false;shake=vel=stop=slo=pu=pv=ro=rv=0;lift.n++;fire(false)}
 /* ---------- 主循环 ---------- */
 function init(canvas,reduced){cv=canvas;still=reduced;G=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});G.shadowMap.enabled=true;G.toneMapping=T.ACESFilmicToneMapping;G.toneMappingExposure=1.05;S=new T.Scene();S.fog=new T.Fog('#dcebdc',13,44);C=new T.PerspectiveCamera(45,1,.1,90);
   scene=Scenery.build(S,TOP);
@@ -122,6 +136,6 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden||paused){las
   const sp=sparks.geometry.attributes.position;sparks.visible=!!fireOn;if(sparks.visible){for(let i=0;i<sp.count;i++){let y=sp.getY(i)+dt*(.7+i%5*.25),x=sp.getX(i)+Math.sin(t*2+i)*dt*.25;if(y>3.4||y<0){y=rr(.3,.9);x=rr(-.2,.2);sp.setZ(i,rr(-.2,.2))}sp.setX(i,x);sp.setY(i,y)}sp.needsUpdate=true}
   shake*=Math.pow(.0006,dt);// 镜头弹簧走真实时间：定格的那一瞬镜头仍在往下沉
   for(let i=0,h=Math.min(.05,raw)/3;i<3;i++){pv+=(-pu*420-pv*24)*h;pu+=pv*h;rv+=(-ro*420-rv*24)*h;ro+=rv*h}const b=still?0:1;C.position.set(cam.p[0]+Math.sin(t*.3)*.06*b+rr(-.5,.5)*shake,cam.p[1]+rr(-.5,.5)*shake-pu*3.2,cam.p[2]-pu*2.6);C.lookAt(cam.l[0],cam.l[1]+pu*1.3,cam.l[2]);if(ro)C.rotateZ(ro);G.render(S,C)}
-return{init,resize,stock,log,chop,aim,spin,fling:v=>{vel=Math.max(-9,Math.min(9,v))},board,gather,pose,fire,reset,dusk:x=>kTo=x,duskNow:x=>{k=kTo=x;light(x)},snap(n){const p=POSE[n];cam={p:[...p.p],l:[...p.l],w:p.w};lens()},pause:b=>paused=b,
+return{CAP,init,resize,stock,landed,log,chop,aim,spin,fling:v=>{vel=Math.max(-9,Math.min(9,v))},board,gather,pose,fire,reset,dusk:x=>kTo=x,duskNow:x=>{k=kTo=x;light(x)},snap(n){const p=POSE[n];cam={p:[...p.p],l:[...p.l],w:p.w};lens()},pause:b=>paused=b,
 // 篝火现场照：当场重画一帧再取，返回画布和以火堆为中心的取景框
-photo(){G.render(S,C);const at=(x,y)=>{V3.set(x,y,.1).project(C);return[(V3.x+1)/2*cv.width,(1-V3.y)/2*cv.height]},[cx,cy]=at(0,.75),w=Math.min(cv.width,Math.abs(at(2.3,.75)[0]-at(-2.3,.75)[0])),h=w*400/720;return{img:cv,w,x:Math.max(0,Math.min(cv.width-w,cx-w/2)),y:Math.max(0,Math.min(cv.height-h,cy-h*.5))}},stats:()=>({calls:G.info.render.calls,tris:G.info.render.triangles,geo:G.info.memory.geometries,tex:G.info.memory.textures,piled:piled.length,stand:stand.length,fallen:fallen.length}),gaps:()=>{const w=stand.map(world),o=[];w.forEach((a,i)=>w.forEach((b,j)=>{if(j>i)o.push(+Wood.gap(a,b).d.toFixed(3))}));return o},pieces:()=>stand.map(g=>{const p=g.position.clone();p.y=TOP+cur.h;p.project(C);const r=cv.getBoundingClientRect();return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height,a:Wood.area(g.userData.poly),c:!!g.userData.c}})}})();
+photo(){G.render(S,C);const at=(x,y)=>{V3.set(x,y,.1).project(C);return[(V3.x+1)/2*cv.width,(1-V3.y)/2*cv.height]},[cx,cy]=at(0,.75),w=Math.min(cv.width,Math.abs(at(2.3,.75)[0]-at(-2.3,.75)[0])),h=w*400/720;return{img:cv,w,x:Math.max(0,Math.min(cv.width-w,cx-w/2)),y:Math.max(0,Math.min(cv.height-h,cy-h*.5))}},stats:()=>({calls:G.info.render.calls,tris:G.info.render.triangles,geo:G.info.memory.geometries,tex:G.info.memory.textures,stack:stackN,stand:stand.length,fallen:fallen.length}),gaps:()=>{const w=stand.map(world),o=[];w.forEach((a,i)=>w.forEach((b,j)=>{if(j>i)o.push(+Wood.gap(a,b).d.toFixed(3))}));return o},pieces:()=>stand.map(g=>{const p=g.position.clone();p.y=TOP+cur.h;p.project(C);const r=cv.getBoundingClientRect();return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height,a:Wood.area(g.userData.poly),c:!!g.userData.c}})}})();

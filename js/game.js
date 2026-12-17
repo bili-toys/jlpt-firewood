@@ -1,8 +1,10 @@
 (()=>{
 const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms)),KEY='firewood_v1',REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fresh=()=>({seen:{N5:[],N4:[],N3:[]},rec:{N5:{},N4:{},N3:{}},run:0,total:0,chops:0,snd:true,tips:0});let D=fresh();
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){const f=fresh();D={...f,...o,seen:{...f.seen},rec:{...f.rec}};if(!(D.run>=0))D.run=0;for(const l in f.rec){const r=o.rec&&o.rec[l];if(r&&typeof r==='object')for(const k in r)if(Array.isArray(r[k])&&r[k][0]>0&&r[k][1]>=0)D.rec[l][k]=r[k]}for(const l in f.seen)if(o.seen&&Array.isArray(o.seen[l]))D.seen[l]=o.seen[l]}}catch(e){}
+const fresh=()=>({seen:{N5:[],N4:[],N3:[]},rec:{N5:{},N4:{},N3:{}},run:0,total:0,stackCount:null,chops:0,snd:true,tips:0});let D=fresh();
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){const f=fresh();D={...f,...o,seen:{...f.seen},rec:{...f.rec}};if(!(D.run>=0))D.run=0;if(!(D.total>=0))D.total=0;for(const l in f.rec){const r=o.rec&&o.rec[l];if(r&&typeof r==='object')for(const k in r)if(Array.isArray(r[k])&&r[k][0]>0&&r[k][1]>=0)D.rec[l][k]=r[k]}for(const l in f.seen)if(o.seen&&Array.isArray(o.seen[l]))D.seen[l]=o.seen[l]}}catch(e){}
+// 柴堆里有几块劈柴。旧存档没有这一项，按每根 5 块折算
+if(!Number.isInteger(D.stackCount)||D.stackCount<0)D.stackCount=D.total*5;D.stackCount=Math.min(Yard.CAP,D.stackCount);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 /* ---------- 声音 ---------- */
 let AC=null,fireSnd=0;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
@@ -25,7 +27,7 @@ let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^
 function speak(w,vol=1){if(!D.snd)return;try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
 const sndIcon=()=>{$('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="'+(D.snd?'M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10':'m16 9.500 5 5m0-5-5 5')+'"/></svg>'};
 /* ---------- 一捆 ---------- */
-let G=null;// {q 待劈, w 当前, st:'busy'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
+let G=null;// {q 待劈, w 当前, st:'tidy'|'busy'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
 // 新手提示只用手势图标：点一下、左右拖
 const HAND={tap:'<svg viewBox="0 0 24 24" role="img" aria-label="点木头劈开"><path d="M9 11V5.500a1.800 1.800 0 0 1 3.600 0V11l4.600 1c1.500.400 2.300 1.500 2 3l-1 5.500H10.500L6 15.500c-1-1.400.500-2.800 1.800-1.900L9 14.500zM5.500 5.500a5.300 5.300 0 0 1 10.600 0"/></svg>',turn:'<svg viewBox="0 0 24 24" role="img" aria-label="左右拖动转方向"><path d="M3 12h18M7 7.500 2.500 12 7 16.500M17 7.500l4.500 4.500-4.500 4.500"/></svg>'};
@@ -33,7 +35,8 @@ function hint(s){$('hint').innerHTML=s||'';$('hint').className=s?'':'off'}
 // 第一斧砍中就给出读音和意思，后面几遍朗读都知道在说什么；词板立起来时收走
 function gloss(w){const g=$('gloss');if(w)g.innerHTML=(w[0]===w[1]?'':'<b lang="ja">'+esc(w[1])+'</b>')+'<span>'+esc(w[2])+'</span>';g.className=w?'':'off'}
 function prog(){$('prog').innerHTML=Array.from({length:G.size},(_,i)=>'<i class="'+(i<G.done.length?'on':i===G.done.length?'now':'')+'"></i>').join('');$('prog').setAttribute('aria-label','已劈 '+G.done.length+' / '+G.size)}
-async function next(){const run=G;G.st='busy';G.want=null;Yard.gather();if(!G.q.length)return finish();G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';setTimeout(()=>G===run&&SFX.land(k.r),340);await Yard.log(G.w[0],k);if(G!==run)return;G.st='log';
+// 先把旧柴收完，再上新柴：两个动作不重叠，才不会像劈完的柴又活过来
+async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;G.st='log';
   hint(D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
@@ -43,9 +46,9 @@ async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();i
   if(D.tips>=2||G.n>1)hint('');
   if(o.left){G.st='log';flush();return}
   // 墩子空了：词和意思立在墩子上
-  G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]),D.rec[w.lv][w[0]]=[1,run.no];else{const r=D.rec[w.lv][w[0]];D.rec[w.lv][w[0]]=[(r?r[0]:1)+1,run.no]}D.run=run.no;D.total++;D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await wait(140);if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
+  G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]),D.rec[w.lv][w[0]]=[1,run.no];else{const r=D.rec[w.lv][w[0]];D.rec[w.lv][w[0]]=[(r?r[0]:1)+1,run.no]}D.run=run.no;D.total++;D.stackCount=Math.min(Yard.CAP,D.stackCount+Yard.stats().fallen);D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await Yard.landed();if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,Math.max(1600,2900-(from-run.at)))/* 意思早就看见了，词板可以短一些；一两斧就劈完的词仍多停一会儿 */;G.skip=()=>{if(performance.now()-from>900){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
-async function finish(){const run=G;G.st='end';Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);await wait(800);if(G!==run)return;Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
+async function finish(){const run=G;G.st='end';Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button>';
   $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
@@ -59,8 +62,8 @@ let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author(
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
 $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《一柴一会》JLPT 单词小玩具').then(s=>s&&toast(s))
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
-async function begin(){const fresh=G?G.done.length:0;/* 刚劈完的这一捆码到院子里 */const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.stock(D.total,fresh);Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
-function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.total);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
+async function begin(){const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
+function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
 cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false};Yard.fling(0);if(G.st==='log')Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -72,6 +75,6 @@ $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=titl
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
-sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.total)}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
+sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount)}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();
