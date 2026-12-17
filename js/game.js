@@ -27,7 +27,7 @@ let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^
 function speak(w,vol=1){if(!D.snd)return;try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
 const sndIcon=()=>{$('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="'+(D.snd?'M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10':'m16 9.500 5 5m0-5-5 5')+'"/></svg>'};
 /* ---------- 一捆 ---------- */
-let G=null;// {q 待劈, w 当前, st:'tidy'|'busy'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
+let G=null;// {q 待劈, w 当前, st:'tidy'|'busy'|'set'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
 // 新手提示只用手势图标：点一下、左右拖
 const HAND={tap:'<svg viewBox="0 0 24 24" role="img" aria-label="点木头劈开"><path d="M9 11V5.500a1.800 1.800 0 0 1 3.600 0V11l4.600 1c1.500.400 2.300 1.500 2 3l-1 5.500H10.500L6 15.500c-1-1.400.500-2.800 1.800-1.900L9 14.500zM5.500 5.500a5.300 5.300 0 0 1 10.600 0"/></svg>',turn:'<svg viewBox="0 0 24 24" role="img" aria-label="左右拖动转方向"><path d="M3 12h18M7 7.500 2.500 12 7 16.500M17 7.500l4.500 4.500-4.500 4.500"/></svg>'};
@@ -36,11 +36,11 @@ function hint(s){$('hint').innerHTML=s||'';$('hint').className=s?'':'off'}
 function gloss(w){const g=$('gloss');if(w)g.innerHTML=(w[0]===w[1]?'':'<b lang="ja">'+esc(w[1])+'</b>')+'<span>'+esc(w[2])+'</span>';g.className=w?'':'off'}
 function prog(){$('prog').innerHTML=Array.from({length:G.size},(_,i)=>'<i class="'+(i<G.done.length?'on':i===G.done.length?'now':'')+'"></i>').join('');$('prog').setAttribute('aria-label','已劈 '+G.done.length+' / '+G.size)}
 // 先把旧柴收完，再上新柴：两个动作不重叠，才不会像劈完的柴又活过来
-async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;await wait(120);/* 站稳了、看见字了才接斧；下落时点的不算，免得连点时一落地就挨劈 */if(G!==run)return;G.st='log';
+async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;G.st='set';await wait(120);/* 下落时点的不算，免得连点时一落地就挨劈；落地后点的先记着，站稳了补上 */if(G!==run)return;G.st='log';
   hint(D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
-async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
+async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'||G.st==='set'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
   const o=await Yard.chop(x,y,({through,thick,last})=>{if(G!==run)return;G.chops++;if(!G.n++){G.at=performance.now();gloss(w)}D.chops++;speak(w);through?SFX.split(Math.min(1,thick/1.5),last):SFX.stuck(Math.min(1,thick/1.5));buzz(last?[34,24,14]:through?18+thick*8|0:[14,26,10])});
   if(G!==run)return;if(o.miss){SFX.miss();G.st='log';return}
   if(D.tips>=2||G.n>1)hint('');

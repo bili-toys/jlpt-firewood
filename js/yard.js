@@ -121,7 +121,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden||paused){las
   if(Math.abs(kTo-k)>.0005){k+=(kTo-k)*Math.min(1,dt*1.1);light(k)}
   fx.tick(dt,C,block.visible);
   flames.forEach((o,i)=>{const a=o.material;a.opacity+=((fireOn?.23:0)-a.opacity)*dt*3;o.visible=a.opacity>.01;const f=1+.22*Math.sin(t*(7+i)+i*2)+.12*Math.sin(t*17+i);o.scale.set(.9+.12*Math.sin(t*5+i),f*(1.25-Math.abs(i-3)*.17),1);o.rotation.z=Math.sin(t*3+i)*.09});
-  const la=scene.lamp;if(fireOn)glow.position.set(0,1.2,.5);else glow.position.set(la.x+.9,la.y+1.9,la.z+2);glow.color.set(fireOn?'#ff8a35':'#ffd9a8');glow.intensity+=((fireOn?16+Math.sin(t*11)*2.6+Math.sin(t*23)*2:scene.glow*(13+Math.sin(t*5)*.5))-glow.intensity)*Math.min(1,dt*6);
+  if(fireOn)glow.position.set(0,1.2,.5);else glow.position.set(-1.25,2.95,.25);/* 傍晚照亮木头上的字 */glow.color.set(fireOn?'#ff8a35':'#ffd9a8');glow.intensity+=((fireOn?16+Math.sin(t*11)*2.6+Math.sin(t*23)*2:scene.glow*(13+Math.sin(t*5)*.5))-glow.intensity)*Math.min(1,dt*6);
   const sp=sparks.geometry.attributes.position;sparks.visible=!!fireOn;if(sparks.visible){for(let i=0;i<sp.count;i++){let y=sp.getY(i)+dt*(.7+i%5*.25),x=sp.getX(i)+Math.sin(t*2+i)*dt*.25;if(y>3.4||y<0){y=rr(.3,.9);x=rr(-.2,.2);sp.setZ(i,rr(-.2,.2))}sp.setX(i,x);sp.setY(i,y)}sp.needsUpdate=true}
   // 镜头弹簧走真实时间：定格的那一瞬镜头仍在往下沉
   for(let i=0,h=Math.min(.05,raw)/3;i<3;i++){pv+=(-pu*420-pv*24)*h;pu+=pv*h;rv+=(-ro*420-rv*24)*h;ro+=rv*h}C.position.set(cam.p[0]+(still||working?0:Math.sin(t*.3)*.06),cam.p[1]-pu*3.2,cam.p[2]-pu*2.6);C.lookAt(cam.l[0],cam.l[1]+pu*1.3,cam.l[2]);if(ro)C.rotateZ(ro);G.render(S,C)}
