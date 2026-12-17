@@ -16,7 +16,7 @@ const SFX={
  knock(){tone(430+Math.random()*160,330,.07,'triangle',.13);noise(.04,.18,1300)},miss(){noise(.05,.07,600)},board(){tone(392,392,.5,'sine',.05);tone(587,587,.7,'sine',.045,.09)},
  fire(){[294,370,440,587].forEach((f,i)=>tone(f,f,1.1,'sine',.06,i*.16));noise(.9,.22,500)},crackle(){noise(.02+Math.random()*.03,.1+Math.random()*.2,1800+Math.random()*2500)}};
 let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^ja([-_]|$)/i.test(v.lang))||null}catch(e){}};try{findV();speechSynthesis.addEventListener('voiceschanged',findV)}catch(e){}
-function speak(w,vol=1){if(!D.snd)return;try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function speak(w,vol=1){if(!D.snd)return;try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
 const sndIcon=()=>{$('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="'+(D.snd?'M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10':'m16 9.500 5 5m0-5-5 5')+'"/></svg>'};
 /* ---------- 一捆 ---------- */
 let G=null;// {q 待劈, w 当前, st:'busy'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
@@ -34,13 +34,13 @@ async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();i
   if(o.left){G.st='log';flush();return}
   // 墩子空了：词和意思立在墩子上
   G.want=null;hint('');if(!D.seen[run.lv].includes(w[0]))D.seen[run.lv].push(w[0]);D.total++;D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await wait(140);if(G!==run)return;SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
-  await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,2500);G.skip=()=>{if(performance.now()-from>620){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
+  await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,2500);G.skip=()=>{if(performance.now()-from>900){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
 async function finish(){const run=G;G.st='end';Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);await wait(800);if(G!==run)return;Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<h2>这一捆，够烧一晚</h2><p>挥了 '+G.chops+' 斧，'+G.size+' 个词混了个眼熟 · 累计 '+D.total+' 根</p><div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><div class="two"><button class="link" id="back">回标题</button><button class="big" id="more">再劈一捆</button></div>';
-  $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>speak(L[b.dataset.i]));$('more').onclick=begin;$('back').onclick=title;support();$('end').classList.remove('off')}
+  $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;$('back').onclick=title;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
 const ICON={share:'<path d="M14 5.500 20.500 11 14 16.500v-3.600c-5 0-8 1.600-10.500 5C4 12.500 7.500 9 14 8.900z"/>',follow:'<path d="M12 20S4 15.200 4 9.600A4.300 4.300 0 0 1 12 7.400a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20z"/>',charge:'<path d="M13.500 3 5.500 13.500H11L10 21l8.500-11H13z"/>'};
-function support(){const el=$('sup');if(!el)return;const{author:a,following:f,charging:c}=Platform.info(),B=[['share','分享','送朋友一捆柴'],['follow',f?'已关注':'关注',f?'谢谢常来':'下次还来劈柴'],['charge',c?'充电中':'充电',c?'火烧得正旺':'给作者添根柴']];
+function support(){const el=$('sup');if(!el)return;const a=Platform.author(),B=[['share','分享','送朋友一捆柴'],['follow','关注','下次还来劈柴'],['charge','充电','给作者添根柴']];
   el.innerHTML='<div class="by">'+(a&&a.face?'<img alt="" referrerpolicy="no-referrer" src="'+esc(a.face)+'">':'')+'<span>'+(a&&a.name?'<b>'+esc(a.name)+'</b> 做的 JLPT 单词小玩具':'<b>JLPT 单词小玩具</b> · 劈得开心，就帮火添根柴')+'</span></div><div class="acts">'+B.map(([k,n,t])=>'<button data-k="'+k+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg><b>'+n+'</b><small>'+t+'</small></button>').join('')+'</div>';
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,p=k==='share'?Platform.share('我在《一柴一会》劈了 '+G.chops+' 斧，混熟了 '+G.size+' 个日语单词'):Platform[k]();p.then(s=>s&&toast(s))})}
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
