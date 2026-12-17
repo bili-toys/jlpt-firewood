@@ -35,12 +35,12 @@ const U={uT:{value:0},uH:{value:9},uP:{value:0}},blade=new T.ConeGeometry(.034,.
 const gm=new T.MeshLambertMaterial({color:'#fff'});gm.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='uniform float uT,uH,uP;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n vColor.rgb*=mix(.5,1.12,clamp(position.y/.34,0.,1.));').replace('#include <project_vertex>',`vec4 wp=instanceMatrix*vec4(transformed,1.);float gust=.5+.5*sin(uT*.7+wp.x*.35+wp.z*.5);float b=max(wp.y,0.);
  wp.x+=b*(.1+.34*gust)*sin(uT*1.9+wp.x*1.1+wp.z*.8)+b*gust*.18;wp.z+=b*.12*cos(uT*1.3+wp.z*1.7);float gd=length(wp.xz)+.001,ring=(gd-1.1-uH*8.5)*1.5;float w=uP*exp(-ring*ring)*exp(-uH*2.2)*b;wp.xz+=wp.xz/gd*w*2.6;wp.y-=w*.7;
  vec4 mvPosition=modelViewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`)};
-// 柴垛脚下不长草
-const clear=(x,z)=>Math.abs(Math.abs(x)-1.55)<.74&&z<-3.1&&z>-6;
+// 柴垛脚下不长草，也不开花
+const clear=(x,z)=>Math.abs(Math.abs(x)-1.55)<.74&&z<-3.1&&z>-6.1;
 const gl=[];while(gl.length<5200){const a=rr(0,6.2832),q=1.6+Math.pow(Math.random(),.7)*9.5,x=Math.cos(a)*q,z=Math.sin(a)*q-.9,d=Math.hypot(x,z),e=edge(Math.atan2(z,x));if(d<e*.97||z>5||clear(x,z)||(d<e*1.12&&Math.random()<.5))continue;const pa=.5+.5*Math.sin(x*.9+1)*Math.sin(z*.8+x*.3),s=rr(.6,1.25)*(d<e*1.2?.7:1);gl.push({p:[x,0,z],r:[rr(-.3,.3),rr(0,6.3),rr(-.3,.3)],s:[s,s*rr(.75,1.35),s],c:mix(mix('#5c8438','#86a845',pa),'#b3bd5c',Math.random()*.4)})}
 const grass=many(blade,gm,gl);
 // 花三五成丛，不撒芝麻
-const fl=[];for(let i=0;i<13;i++){const a=rr(0,6.3),q=rr(2.6,7),cx=Math.cos(a)*q,cz=Math.sin(a)*q-1.2,c=['#fff6e0','#f4c552','#ee8f86','#c9a6e8'][i%4];if(Math.hypot(cx,cz)<2.5)continue;for(let j=0;j<6;j++)fl.push({p:[cx+rr(-.32,.32),rr(.24,.4),cz+rr(-.32,.32)],s:[rr(.8,1.3),.6,rr(.8,1.3)],c:new T.Color(c)})}many(new T.SphereGeometry(.05,7,5),new T.MeshLambertMaterial({color:'#fff'}),fl);
+const fl=[];for(let i=0;i<13;i++){const a=rr(0,6.3),q=rr(2.6,7),cx=Math.cos(a)*q,cz=Math.sin(a)*q-1.2,c=['#fff6e0','#f4c552','#ee8f86','#c9a6e8'][i%4];if(Math.hypot(cx,cz)<2.5)continue;for(let j=0;j<6;j++)fl.push({p:[cx+rr(-.32,.32),rr(.24,.4),cz+rr(-.32,.32)],s:[rr(.8,1.3),.6,rr(.8,1.3)],c:new T.Color(c)})}many(new T.SphereGeometry(.05,7,5),new T.MeshLambertMaterial({color:'#fff'}),fl.filter(f=>!clear(f.p[0],f.p[2])));
 /* 树林：全部合批 */
 const pines=[[-5.5,-9,1.25],[-8,-12,1.6],[-3.2,-13,1.5],[7.6,-13,1.7],[-11,-8,1.3],[10.5,-10,1.4],[0,-16,1.8],[5,-17,1.9],[8,-5.5,1.05]];for(let i=0;i<34;i++){const a=rr(-2.9,-.25),q=rr(19,30);pines.push([Math.cos(a)*q,Math.sin(a)*q,rr(1.2,2.1)])}
 many(new T.CylinderGeometry(.14,.2,1.2,7),std('#4b3426'),pines.map(([x,z,s])=>({p:[x,.5*s,z],s})));const tiers=[];pines.forEach(([x,z,s],j)=>{for(let i=0;i<5;i++)tiers.push({p:[x,(1.2+i*.62)*s,z],r:[0,i*1.1+j,0],s:[s*(1.06-i*.2),s*(1-i*.07),s*(1.06-i*.2)],c:mix('#2b5746','#6f9a5c',i/4*.8+rr(0,.15))})});many(new T.ConeGeometry(1.25,1.35,9),std('#fff',{flatShading:true}),tiers);

@@ -92,37 +92,25 @@ async function tip(o,s){const u=o.userData,x0=o.position.x,z0=o.position.z,y0=o.
 async function board(word,read,mean){fx.land();const b=new T.Group(),m=new T.Mesh(new T.BoxGeometry(2.5,1.4,.09),Wood.mats().plank);m.castShadow=m.receiveShadow=true;const same=read===word,k=Wood.brand([{text:word,size:same?220:190,y:same?200:170,bold:true,fit:900},...(same?[]:[{text:read,size:92,y:318,bold:true,fit:900,color:'#a8321f'}]),{text:mean,size:94,y:same?430:456,sans:true,bold:true,fit:930,wrap:mean.length>14}],{w:1024,h:573});k.userData.own=true;const f=new T.Mesh(new T.PlaneGeometry(2.5,1.4),k);f.position.z=.048;b.add(m,f);b.userData.prop=true;S.add(b);plank=b;
   await anim(.26,q=>{b.position.set(0,TOP+.1+.56*q,.12);b.rotation.x=-1.45+.83*q;b.scale.setScalar(.55+.45*q)},'out')}
 /* ---------- 柴堆：全程只有这一套 ----------
-   劈下来的每一块都飞到自己的位置，落定时换成同样大小的成品劈柴，之后不再动、不清空。
-   左右各一垛，中间留空；一垛前后 3 排，每排 6 列 6 层，先码满前排。第 k 块的位置只由 k 决定，所以存档只记总块数。 */
-const ROWS=3,CAP=2*36*ROWS,SX=1.55,SZ=-3.65,DZ=.9,CW=.18,CH=.145;let heap=null,shadows=[],stackN=0;
-const hash=k=>{const x=Math.sin(k*12.9898+4.1)*43758.5453;return x-Math.floor(x)};
-function slot(k){const s=k%2?1:-1,m=k>>1,r=m/36|0,l=(m%36)/6|0,c=m%6;return{x:s*SX+(c-2.5)*.205,y:.095+l*.165,z:SZ-r*DZ+(hash(k)-.5)*.07,len:.72+hash(k+500)*.12,roll:(hash(k+900)-.5)*.105,kind:hash(k+70)<.5?0:1,flip:hash(k+33)<.5?0:Math.PI}}
-// 成品劈柴：四边形截面，一条边是树皮，其余是劈面；长 1，长轴沿 z
-function billet(pts,bark){const p=[],c=[],C={f:new T.Color('#dcaa70'),e:new T.Color('#c48c50'),b:new T.Color('#63432c')},tri=(q,k)=>{for(const v of q){p.push(...v);c.push(C[k].r,C[k].g,C[k].b)}},n=pts.length,v=(i,z)=>[pts[i][0],pts[i][1],z];
-  for(let i=0;i<n;i++){const j=(i+1)%n,k=i===bark?'b':'f';tri([v(i,-.5),v(j,-.5),v(j,.5),v(i,-.5),v(j,.5),v(i,.5)],k)}for(let i=1;i<n-1;i++){tri([v(0,.5),v(i,.5),v(i+1,.5)],'e');tri([v(0,-.5),v(i+1,-.5),v(i,-.5)],'e')}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();return g}
-function makeHeap(){const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),a=CW/2,b=CH/2;heap=[billet([[-a,-b],[a,-b*.9],[a*.62,b],[-a*.74,b*.86]],2),billet([[-a,-b*.9],[a*.9,-b],[a,b*.7],[-a*.35,b]],3)].map(g=>{const o=new T.InstancedMesh(g,m,CAP);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;S.add(o);return o});
-  const c=mk(128,96),d=c.getContext('2d'),q=d.createRadialGradient(64,64,10,64,64,62);q.addColorStop(0,'#2a1a0eff');q.addColorStop(.62,'#2a1a0ecc');q.addColorStop(1,'#2a1a0e00');d.scale(1,.75);d.fillStyle=q;d.fillRect(0,0,128,128);const x=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),g=new T.PlaneGeometry(1.4,1.05);g.rotateX(-Math.PI/2);
-  for(let r=0;r<ROWS;r++)for(const s of[-1,1]){const o=new T.Mesh(g,x);o.position.set(s*SX,.012,SZ-r*DZ);o.userData.from=r*72+(s>0?1:0);S.add(o);shadows.push(o)}}
-const HD=new (T.Object3D)();function setBillet(k,on){const s=slot(k),o=heap[s.kind];HD.position.set(s.x,s.y,s.z);HD.rotation.set(0,s.flip,s.roll);HD.scale.set(1,1,on?s.len:0);if(!on)HD.scale.setScalar(0);HD.updateMatrix();o.setMatrixAt(k,HD.matrix);o.instanceMatrix.needsUpdate=true;for(const w of shadows)if(w.userData.from===k)w.visible=on}
+   劈下来的每一块都飞到自己的位置，落定后不再动、不清空。位置、形状和飞行见 stow.js，这里只管实例和生命周期 */
+const CAP=Stow.CAP;let heap=null,shadow=null,stackN=0,batch=null;const HD=new T.Object3D(),NONE=HD.matrix.clone().makeScale(0,0,0);
+function makeHeap(){heap=[0,1].map(i=>{const o=new T.InstancedMesh(Stow.geometry(i),Stow.material(),CAP);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;S.add(o);return o});
+  const c=mk(128,96),d=c.getContext('2d'),q=d.createRadialGradient(64,64,10,64,64,62);q.addColorStop(0,'#2a1a0eff');q.addColorStop(.62,'#2a1a0ecc');q.addColorStop(1,'#2a1a0e00');d.scale(1,.75);d.fillStyle=q;d.fillRect(0,0,128,128);
+  const g=new T.PlaneGeometry(1.4,1.05);g.rotateX(-Math.PI/2);shadow=new T.InstancedMesh(g,new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),Stow.ROWS*2);shadow.frustumCulled=false;S.add(shadow)}
+// 第 k 块放上或拿掉。两种截面各一个实例网格，用不到的那个位置必须清成零，否则会堆在原点
+function setBillet(k,on){const s=Stow.slot(k);Stow.place(s,HD).updateMatrix();heap.forEach((o,i)=>{o.setMatrixAt(k,on&&i===s.kind?HD.matrix:NONE);o.instanceMatrix.needsUpdate=true});
+  const r=k/72|0;if(k-r*72<2){HD.position.set(s.side*Stow.X,.012,Stow.Z-r*Stow.DZ);HD.quaternion.identity();HD.scale.setScalar(1);HD.updateMatrix();shadow.setMatrixAt(r*2+(k&1),on?HD.matrix:NONE);shadow.instanceMatrix.needsUpdate=true}}
 // 直接摆成 n 块的样子，没有动画
 function stock(n){if(!heap)makeHeap();stackN=Math.min(CAP,Math.max(0,n|0));for(let k=0;k<CAP;k++)setBillet(k,k<stackN)}
-/* 收柴：词板先收走，碎柴再左右分流入垛。全部落定才算完。
-   SHRINK：飞行的最后多少秒里收成成品的大小 */
-const FLY=.36,SHRINK=.1;
-async function gather(){const b=plank,ps=fallen;plank=null;fallen=[];const jobs=[];if(b)jobs.push(anim(.18,q=>{b.position.y=TOP+.66-q*.35;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
-  let ink=null;ps.forEach((o,i)=>{const full=stackN+i>=CAP,k=full?CAP-72+((stackN+i)%72):stackN+i,s=slot(k),{poly,h}=o.userData;
-    for(const c of o.children.slice())if(c.material.userData&&c.material.userData.own){ink=c.material;o.remove(c);c.geometry.dispose()}// 残字不带进柴垛
-    // 最长的劈面朝下，量出躺平以后的宽和高
-    let e=0,a=0,n=0;poly.forEach((p,j)=>{const q=poly[(j+1)%poly.length],l=Math.hypot(q.x-p.x,q.z-p.z);if(p.cut&&l>e){e=l;n=j;a=Math.atan2(q.z-p.z,q.x-p.x)}});let t=Wood.turned(poly,a);if(t[n].z<0){a+=Math.PI;t=Wood.turned(poly,a)}const X=t.map(p=>p.x),Z=t.map(p=>p.z),w=Math.max(...X)-Math.min(...X),d=Math.max(...Z)-Math.min(...Z);
-    // 外层管飞行和缩放，里层只管把劈面转到下面，这样可以沿宽、高、长分别缩放
-    const g=new T.Group(),q0=o.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(UP,-a)),q1=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2),p0=o.position.clone();g.userData.prop=true;S.remove(o);o.position.set(0,0,0);o.quaternion.setFromAxisAngle(UP,a);g.add(o);g.position.copy(p0);g.quaternion.copy(q0);S.add(g);
-    const z=full?SZ-ROWS*DZ:s.z,T0=1-SHRINK/FLY;jobs.push(anim(FLY,r=>{const q=E.io(r),v=Math.max(0,(r-T0)/(1-T0));g.position.set(p0.x+(s.x-p0.x)*q,p0.y+(s.y-p0.y)*q+Math.sin(q*Math.PI)*.65,p0.z+(z-p0.z)*q);g.quaternion.slerpQuaternions(q0,q1,q);g.scale.set(1+(CW/w-1)*v,1+(s.len/h-1)*v,1+(CH/d-1)*v)},'lin',.12+i*.025).then(()=>{S.remove(g);o.traverse(m=>m.geometry&&m.geometry.dispose());if(!full)setBillet(k,true);dispatchEvent(new CustomEvent('woodstack',{detail:i}))}))});
-  if(ink){ink.map.dispose();ink.dispose()}stackN=Math.min(CAP,stackN+ps.length);await Promise.all(jobs)}
+/* 收柴：词板先收走，碎柴再左右分流入垛，全部落定才算完 */
+async function gather(){const b=plank,ps=fallen,from=stackN;plank=null;fallen=[];const jobs=[];if(b)jobs.push(anim(.18,q=>{b.position.y=TOP+.66-q*.35;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
+  if(ps.length){const M=Wood.mats();let ink=null;const my=batch=Stow.run(ps,from,{scene:S,mats:[M.bark,M.end,M.inner],anim,onLand:(s,i)=>{if(!s.over)setBillet(s.k,true);dispatchEvent(new CustomEvent('woodstack',{detail:i}))}});
+    for(const o of ps){o.traverse(m=>{if(!m.geometry)return;m.geometry.dispose();if(m.material.userData&&m.material.userData.own)ink=m.material});S.remove(o)}if(ink){ink.map.dispose();ink.dispose()}// 残字不带进柴垛
+    stackN=Math.min(CAP,from+ps.length);jobs.push(my.done)}await Promise.all(jobs)}
 /* ---------- 篝火 ---------- */
 let block,pit;function fire(on){if(!!fireOn!==!!on)glow.intensity=0;fireOn=on?1:0;block.visible=!on;fx.clear();line.visible=false;if(pit){free(pit);pit=null}if(on){pit=new T.Group();for(let i=0;i<6;i++){const a=i/6*6.283,m=part(Wood.split(Wood.section(.5,20,.05,i+3),0,1)[0],1.1,.5);m.position.set(Math.cos(a)*.34,.34,Math.sin(a)*.34);m.quaternion.identity();m.rotation.order='YXZ';m.rotation.set(.62,-a-Math.PI/2,0);m.scale.setScalar(.6);pit.add(m)}for(let i=0;i<11;i++){const a=i/11*6.283;const s=add(new T.SphereGeometry(.17,7,5),std('#77727a',{flatShading:true}),Math.cos(a)*.86,.06,Math.sin(a)*.86,pit);s.scale.y=.7;s.rotation.y=i}S.add(pit)}}
 // 重来：取消所有进行中的动画（它们的后续步骤不再执行），清掉全部木头
-function reset(){tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);stand=[];fallen=[];plank=cur=null;axe.visible=false;vel=stop=pu=pv=ro=rv=0;lift.n++;fire(false)}
+function reset(){if(batch)batch.cancel();batch=null;tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);stand=[];fallen=[];plank=cur=null;axe.visible=false;vel=stop=pu=pv=ro=rv=0;lift.n++;fire(false)}
 /* ---------- 主循环 ---------- */
 function init(canvas,reduced){cv=canvas;still=reduced;G=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});G.shadowMap.enabled=true;G.toneMapping=T.ACESFilmicToneMapping;G.toneMappingExposure=1.05;S=new T.Scene();S.fog=new T.Fog('#dcebdc',13,44);C=new T.PerspectiveCamera(45,1,.1,90);
   scene=Scenery.build(S,TOP);
@@ -137,6 +125,6 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden||paused){las
   const sp=sparks.geometry.attributes.position;sparks.visible=!!fireOn;if(sparks.visible){for(let i=0;i<sp.count;i++){let y=sp.getY(i)+dt*(.7+i%5*.25),x=sp.getX(i)+Math.sin(t*2+i)*dt*.25;if(y>3.4||y<0){y=rr(.3,.9);x=rr(-.2,.2);sp.setZ(i,rr(-.2,.2))}sp.setX(i,x);sp.setY(i,y)}sp.needsUpdate=true}
   // 镜头弹簧走真实时间：定格的那一瞬镜头仍在往下沉
   for(let i=0,h=Math.min(.05,raw)/3;i<3;i++){pv+=(-pu*420-pv*24)*h;pu+=pv*h;rv+=(-ro*420-rv*24)*h;ro+=rv*h}C.position.set(cam.p[0]+(still||working?0:Math.sin(t*.3)*.06),cam.p[1]-pu*3.2,cam.p[2]-pu*2.6);C.lookAt(cam.l[0],cam.l[1]+pu*1.3,cam.l[2]);if(ro)C.rotateZ(ro);G.render(S,C)}
-return{CAP,init,resize,stock,landed,log,chop,aim,spin,fling:v=>{vel=still?0:Math.max(-3.5,Math.min(3.5,v))},board,gather,pose,fire,reset,dusk:x=>kTo=x,duskNow:x=>{k=kTo=x;light(x)},snap(n){const p=POSE[n];cam={p:[...p.p],l:[...p.l],w:p.w};lens()},pause:b=>paused=b,
+return{CAP,init,resize,stock,landed,log,chop,aim,spin,fling:v=>{vel=still?0:Math.max(-3.3,Math.min(3.3,v))},board,gather,pose,fire,reset,dusk:x=>kTo=x,duskNow:x=>{k=kTo=x;light(x)},snap(n){const p=POSE[n];cam={p:[...p.p],l:[...p.l],w:p.w};lens()},pause:b=>paused=b,
 // 篝火现场照：当场重画一帧再取，返回画布和以火堆为中心的取景框
-photo(){G.render(S,C);const at=(x,y)=>{V3.set(x,y,.1).project(C);return[(V3.x+1)/2*cv.width,(1-V3.y)/2*cv.height]},[cx,cy]=at(0,.75),w=Math.min(cv.width,Math.abs(at(2.3,.75)[0]-at(-2.3,.75)[0])),h=w*400/720;return{img:cv,w,x:Math.max(0,Math.min(cv.width-w,cx-w/2)),y:Math.max(0,Math.min(cv.height-h,cy-h*.5))}},stats:()=>({calls:G.info.render.calls,tris:G.info.render.triangles,geo:G.info.memory.geometries,tex:G.info.memory.textures,stack:stackN,stand:stand.length,fallen:fallen.length}),gaps:()=>{const w=stand.map(world),o=[];w.forEach((a,i)=>w.forEach((b,j)=>{if(j>i)o.push(+Wood.gap(a,b).d.toFixed(3))}));return o},pieces:()=>stand.map(g=>{const p=g.position.clone();p.y=TOP+cur.h;p.project(C);const r=cv.getBoundingClientRect();return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height,a:Wood.area(g.userData.poly),c:!!g.userData.c}})}})();
+photo(){G.render(S,C);const at=(x,y)=>{V3.set(x,y,.1).project(C);return[(V3.x+1)/2*cv.width,(1-V3.y)/2*cv.height]},[cx,cy]=at(0,.75),w=Math.min(cv.width,Math.abs(at(2.3,.75)[0]-at(-2.3,.75)[0])),h=w*400/720;return{img:cv,w,x:Math.max(0,Math.min(cv.width-w,cx-w/2)),y:Math.max(0,Math.min(cv.height-h,cy-h*.5))}},stats:()=>({calls:G.info.render.calls,tris:G.info.render.triangles,geo:G.info.memory.geometries,tex:G.info.memory.textures,stack:stackN,stand:stand.length,fallen:fallen.length}),gaps:()=>{const w=stand.map(world),o=[];w.forEach((a,i)=>w.forEach((b,j)=>{if(j>i)o.push(+Wood.gap(a,b).d.toFixed(3))}));return o},angle:()=>block.rotation.y,pieces:()=>stand.map(g=>{const p=g.position.clone();p.y=TOP+cur.h;p.project(C);const r=cv.getBoundingClientRect();return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height,a:Wood.area(g.userData.poly),c:!!g.userData.c}})}})();
