@@ -6,15 +6,21 @@ try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){con
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 /* ---------- 声音 ---------- */
 let AC=null,fireSnd=0;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
-function tone(f,f2,d,type,vol,at=0){if(!D.snd)return;const a=audio();if(!a)return;const t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02)}
-function noise(d,vol,freq,at=0,q=.8){if(!D.snd)return;const a=audio();if(!a)return;const n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.2);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=vol;s.connect(f);f.connect(g);g.connect(a.destination);s.start(a.currentTime+at)}
+// 总线：压缩器兜住峰值，再加一点院子里的回声。朗读不走这里，不受影响
+let BUS=null,WET=null;function bus(a){if(BUS)return BUS;const c=a.createDynamicsCompressor(),o=a.createGain();c.threshold.value=-14;c.ratio.value=5;c.attack.value=.002;c.release.value=.12;o.gain.value=.9;c.connect(o);o.connect(a.destination);BUS=c;
+  const n=a.sampleRate*.55|0,b=a.createBuffer(2,n,a.sampleRate);for(let k=0;k<2;k++){const d=b.getChannelData(k);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.5)*(i<a.sampleRate*.012?0:1)}const v=a.createConvolver(),f=a.createBiquadFilter(),g=a.createGain();v.buffer=b;f.type='lowpass';f.frequency.value=2400;g.gain.value=.2;WET=a.createGain();WET.connect(v);v.connect(f);f.connect(g);g.connect(c);return BUS}
+const out=(a,g,wet)=>{g.connect(bus(a));if(wet)g.connect(WET)};
+function tone(f,f2,d,type,vol,at=0,wet=false){if(!D.snd)return;const a=audio();if(!a)return;const t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);out(a,g,wet);o.start(t);o.stop(t+d+.02)}
+function noise(d,vol,freq,at=0,q=.8,wet=false){if(!D.snd)return;const a=audio();if(!a)return;const n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.2);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=vol;s.connect(f);f.connect(g);out(a,g,wet);s.start(a.currentTime+at)}
+// 木头被敲响的余音：几个不成整数倍的泛音，越粗越低
+const ring=(f,vol,d)=>[1,2.57,4.23,6.1].forEach((m,i)=>tone(f*m*(1+(Math.random()-.5)*.03),f*m*.97,d/(1+i*.7),'sine',vol/(1+i*1.1),0,true));
 const SFX={
- // 越粗声音越沉，劈开的瞬间有纤维撕裂的细碎声
- split(k){const v=1.25-k*.42;noise(.045,.95,2500*v);noise(.17,.62,850*v);tone(185*v,64*v,.2+k*.05,'sine',.55);tone(860*v,620*v,.11,'triangle',.17);for(let i=0;i<4+k*3;i++)noise(.018,.34,(2900+Math.random()*1700)*v,.025+i*.02)},
- stuck(k){const v=1.2-k*.35;tone(135*v,68*v,.18,'sine',.5);noise(.08,.5,480*v);for(let i=0;i<3;i++)noise(.03,.16,1500+Math.random()*600,.07+i*.05)},
- swing(){noise(.11,.11,1100,0,1.6)},land(k=.6){tone(175-k*55,78,.13,'sine',.24+k*.16);noise(.07,.2,680-k*160)},fall(a){const v=1.35-Math.min(.6,a)*.7;tone(330*v,210*v,.08,'triangle',.15);tone(120*v,70,.1,'sine',.16);noise(.06,.17,620*v)},
- knock(){tone(430+Math.random()*160,330,.07,'triangle',.13);noise(.04,.18,1300)},miss(){noise(.05,.07,600)},board(){tone(392,392,.5,'sine',.05);tone(587,587,.7,'sine',.045,.09)},
- fire(){[294,370,440,587].forEach((f,i)=>tone(f,f,1.1,'sine',.06,i*.16));noise(.9,.22,500)},crackle(){noise(.02+Math.random()*.03,.1+Math.random()*.2,1800+Math.random()*2500)}};
+ // 斧刃吃进去的脆响 + 木头的余音 + 沉下去的一声 + 纤维撕裂；最后一斧更沉更开
+ split(k,last){const v=(1.28-k*.42)*(.95+Math.random()*.1);noise(.012,1,5200*v);noise(.05,.95,2300*v,0,.7,true);noise(.14,.55,800*v,.004);ring(310*v,.3,.16+k*.06);tone(150*v,46,.17+k*.07+(last?.08:0),'sine',last?.8:.6);for(let i=0;i<4+k*4+(last?3:0);i++)noise(.016,.3*(1-i*.06),(2600+Math.random()*2200)*v,.028+i*.017+Math.random()*.008);if(last)for(let i=0;i<5;i++)noise(.02,.1,1800+Math.random()*1600,.22+i*.05+Math.random()*.04)},
+ stuck(k){const v=1.15-k*.35;noise(.01,.7,3600*v);tone(128*v,58,.2,'sine',.65,0,true);ring(205*v,.2,.1);noise(.08,.5,460*v);for(let i=0;i<4;i++)noise(.026,.2,1300+Math.random()*900,.06+i*.045)},
+ swing(){noise(.16,.16,900,0,1.2);noise(.08,.12,2100,.08,1.4)},land(k=.6){tone(170-k*60,62,.15,'sine',.3+k*.2,0,true);ring(240-k*70,.1,.1);noise(.07,.22,680-k*160)},fall(a){const v=1.35-Math.min(.6,a)*.7;ring(250*v,.14,.1);tone(120*v,62,.11,'sine',.22);noise(.06,.2,620*v);noise(.04,.1,900*v,.17)},
+ knock(){ring(380+Math.random()*140,.12,.07);noise(.04,.16,1300)},miss(){noise(.05,.07,600)},board(){tone(392,392,.5,'sine',.05,0,true);tone(587,587,.7,'sine',.045,.09,true)},
+ fire(){[294,370,440,587].forEach((f,i)=>tone(f,f,1.1,'sine',.06,i*.16,true));noise(.9,.22,500)},crackle(){noise(.02+Math.random()*.03,.1+Math.random()*.2,1800+Math.random()*2500)}};
 let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^ja([-_]|$)/i.test(v.lang))||null}catch(e){}};try{findV();speechSynthesis.addEventListener('voiceschanged',findV)}catch(e){}
 function speak(w,vol=1){if(!D.snd)return;try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
 const sndIcon=()=>{$('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="'+(D.snd?'M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10':'m16 9.500 5 5m0-5-5 5')+'"/></svg>'};
@@ -30,7 +36,7 @@ async function next(){const run=G;G.st='busy';G.want=null;Yard.gather();if(!G.q.
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
 async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'||G.st==='busy'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
-  const o=await Yard.chop(x,y,({through,thick})=>{if(G!==run)return;G.chops++;G.n++;D.chops++;speak(w);through?SFX.split(Math.min(1,thick/1.5)):SFX.stuck(Math.min(1,thick/1.5));buzz(through?22:[12,30,12])});
+  const o=await Yard.chop(x,y,({through,thick,last})=>{if(G!==run)return;G.chops++;G.n++;D.chops++;speak(w);through?SFX.split(Math.min(1,thick/1.5),last):SFX.stuck(Math.min(1,thick/1.5));buzz(last?[34,24,14]:through?18+thick*8|0:[14,26,10])});
   if(G!==run)return;if(o.miss){SFX.miss();G.st='log';return}
   if(D.tips>=2||G.n>1)hint('');
   if(o.left){G.st='log';flush();return}
