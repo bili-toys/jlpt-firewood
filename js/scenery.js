@@ -32,10 +32,12 @@ const ao=yd.createRadialGradient(512,512,.9*PX,512,512,1.42*PX);ao.addColorStop(
 const yard=add(new T.PlaneGeometry(5.4,5.4),std('#fff',{map:tex(yc),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),0,.006,0,S,false);yard.rotation.x=-Math.PI/2;
 /* 草：根深尖浅，成片变色；风是一阵一阵的，落斧时有一圈草浪 */
 const U={uT:{value:0},uH:{value:9},uP:{value:0}},blade=new T.ConeGeometry(.034,.34,3,2,true);blade.translate(0,.17,0);{const q=blade.attributes.position,m=blade.attributes.normal;for(let i=0;i<q.count;i++){const y=q.getY(i);q.setX(i,q.getX(i)+y*y*.55);m.setXYZ(i,m.getX(i)*.25,1,m.getZ(i)*.25)}}
-const gm=new T.MeshLambertMaterial({color:'#fff'});gm.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='uniform float uT,uH,uP;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n vColor.rgb*=mix(.5,1.32,clamp(position.y/.34,0.,1.));').replace('#include <project_vertex>',`vec4 wp=instanceMatrix*vec4(transformed,1.);float gust=.5+.5*sin(uT*.7+wp.x*.35+wp.z*.5);float b=max(wp.y,0.);
+const gm=new T.MeshLambertMaterial({color:'#fff'});gm.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='uniform float uT,uH,uP;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n vColor.rgb*=mix(.5,1.12,clamp(position.y/.34,0.,1.));').replace('#include <project_vertex>',`vec4 wp=instanceMatrix*vec4(transformed,1.);float gust=.5+.5*sin(uT*.7+wp.x*.35+wp.z*.5);float b=max(wp.y,0.);
  wp.x+=b*(.1+.34*gust)*sin(uT*1.9+wp.x*1.1+wp.z*.8)+b*gust*.18;wp.z+=b*.12*cos(uT*1.3+wp.z*1.7);float gd=length(wp.xz)+.001,ring=(gd-1.1-uH*8.5)*1.5;float w=uP*exp(-ring*ring)*exp(-uH*2.2)*b;wp.xz+=wp.xz/gd*w*2.6;wp.y-=w*.7;
  vec4 mvPosition=modelViewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`)};
-const gl=[];while(gl.length<7600){const a=rr(0,6.2832),q=1.6+Math.pow(Math.random(),.7)*9.5,x=Math.cos(a)*q,z=Math.sin(a)*q-.9,d=Math.hypot(x,z),e=edge(Math.atan2(z,x));if(d<e*.97||z>5||(d<e*1.12&&Math.random()<.5))continue;const pa=.5+.5*Math.sin(x*.9+1)*Math.sin(z*.8+x*.3),s=rr(.6,1.25)*(d<e*1.2?.7:1);gl.push({p:[x,0,z],r:[rr(-.3,.3),rr(0,6.3),rr(-.3,.3)],s:[s,s*rr(.75,1.35),s],c:mix(mix('#5c8438','#86a845',pa),'#b3bd5c',Math.random()*.4)})}
+// 柴垛脚下不长草
+const clear=(x,z)=>Math.abs(Math.abs(x)-1.55)<.74&&z<-3.1&&z>-6;
+const gl=[];while(gl.length<5200){const a=rr(0,6.2832),q=1.6+Math.pow(Math.random(),.7)*9.5,x=Math.cos(a)*q,z=Math.sin(a)*q-.9,d=Math.hypot(x,z),e=edge(Math.atan2(z,x));if(d<e*.97||z>5||clear(x,z)||(d<e*1.12&&Math.random()<.5))continue;const pa=.5+.5*Math.sin(x*.9+1)*Math.sin(z*.8+x*.3),s=rr(.6,1.25)*(d<e*1.2?.7:1);gl.push({p:[x,0,z],r:[rr(-.3,.3),rr(0,6.3),rr(-.3,.3)],s:[s,s*rr(.75,1.35),s],c:mix(mix('#5c8438','#86a845',pa),'#b3bd5c',Math.random()*.4)})}
 const grass=many(blade,gm,gl);
 // 花三五成丛，不撒芝麻
 const fl=[];for(let i=0;i<13;i++){const a=rr(0,6.3),q=rr(2.6,7),cx=Math.cos(a)*q,cz=Math.sin(a)*q-1.2,c=['#fff6e0','#f4c552','#ee8f86','#c9a6e8'][i%4];if(Math.hypot(cx,cz)<2.5)continue;for(let j=0;j<6;j++)fl.push({p:[cx+rr(-.32,.32),rr(.24,.4),cz+rr(-.32,.32)],s:[rr(.8,1.3),.6,rr(.8,1.3)],c:new T.Color(c)})}many(new T.SphereGeometry(.05,7,5),new T.MeshLambertMaterial({color:'#fff'}),fl);
@@ -74,5 +76,5 @@ function light(x){X=x;const f=Math.min(3.999,Math.max(0,x)*4),i=f|0,q=f-i,a=DAY[
   win.emissiveIntensity=Math.max(0,x-.45)*2.2;paper.emissiveIntensity=m('la')*1.5;motes.material.color.copy(c('mo'));motes.material.size=.045+.05*Math.max(0,x-.6)*2.5}
 return{light,lamp,get glow(){const f=Math.min(3.999,X*4),i=f|0;return DAY[i].la+(DAY[i+1].la-DAY[i].la)*(f-i)},
 tick(t,dt,still){U.uT.value=still?0:t;U.uH.value+=dt;if(!still)shade.rotateZ(Math.sin(t*.8)*.0005);clouds.forEach((o,i)=>o.position.x+=still?0:dt*(.1+i*.03));const p=mg.attributes.position,k=still?0:t;for(let i=0;i<MN;i++){const m=mp[i];p.setXYZ(i,m[0]+Math.sin(k*.35+m[3])*.5,m[1]+Math.sin(k*.5+m[3]*2)*.3,m[2]+Math.cos(k*.3+m[3])*.4)}p.needsUpdate=true;motes.material.opacity=still?.5:.55+.2*Math.sin(t*1.7)},
-wave(p){U.uH.value=0;U.uP.value=p},thin(){grass.count=4200;motes.visible=false}}}
+wave(p){U.uH.value=0;U.uP.value=p},thin(){grass.count=3000;motes.visible=false}}}
 return{build}})();

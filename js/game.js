@@ -66,10 +66,12 @@ async function begin(){const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.
 function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
-cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false};Yard.fling(0);if(G.st==='log')Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!P){if(e.pointerType==='mouse')Yard.aim(...(G&&G.st==='log'?[e.clientX,e.clientY]:[]));return}if(e.pointerId!==P.id||!G)return;if(!P.mv&&Math.hypot(e.clientX-P.x,e.clientY-P.y)>10){P.mv=true;P.lx=e.clientX;P.lt=e.timeStamp;Yard.aim()}
-  if(P.mv&&G.st==='log'){const a=(e.clientX-P.lx)*.0105,dt=Math.max(4,e.timeStamp-P.lt)/1000;Yard.spin(a);P.v=P.v*.6+a/dt*.4;P.lx=e.clientX;P.lt=e.timeStamp}});
-const endP=e=>{if(!P||e.pointerId!==P.id)return;const p=P;P=null;Yard.aim();if(p.mv){if(can()&&e.timeStamp-p.lt<70)Yard.fling(p.v)}else if(e.type==='pointerup')chop(p.x,p.y)};cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);cv.addEventListener('pointerleave',()=>{if(!P)Yard.aim()});
+cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,ax:e.clientX,ay:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false,off:false};Yard.fling(0);if(G.st==='log')Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!P){if(e.pointerType==='mouse')Yard.aim(...(G&&G.st==='log'?[e.clientX,e.clientY]:[]));return}if(e.pointerId!==P.id||!G)return;const dx=Math.abs(e.clientX-P.x),dy=Math.abs(e.clientY-P.y);if(!P.mv&&dx>12&&dx>dy*1.3){P.mv=true;P.lx=e.clientX;P.lt=e.timeStamp;Yard.aim()}
+  // 竖着滑走就是不想劈了；小幅挪动则让落斧线跟着手指，松手就劈在线上
+  if(!P.mv&&!P.off){if(dy>18){P.off=true;Yard.aim()}else if(G.st!=='log'||Yard.aim(e.clientX,e.clientY)){P.ax=e.clientX;P.ay=e.clientY}else Yard.aim(P.ax,P.ay)}
+  if(P.mv&&G.st==='log'){const a=(e.clientX-P.lx)*.009,dt=Math.max(4,e.timeStamp-P.lt)/1000;Yard.spin(a);P.v=P.v*.6+a/dt*.4;P.lx=e.clientX;P.lt=e.timeStamp}});
+const endP=e=>{if(!P||e.pointerId!==P.id)return;const p=P;P=null;Yard.aim();if(p.mv){if(can()&&e.timeStamp-p.lt<70)Yard.fling(p.v)}else if(e.type==='pointerup'&&!p.off)chop(p.ax,p.ay)};cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);cv.addEventListener('pointerleave',()=>{if(!P)Yard.aim()});
 addEventListener('woodland',e=>{if(G)SFX.fall(e.detail)});addEventListener('woodstack',()=>{if(G)SFX.knock()});
 $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=title;$('snd').onclick=()=>{D.snd=!D.snd;sndIcon();save();if(!D.snd)try{speechSynthesis.cancel()}catch(e){}};
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
