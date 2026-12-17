@@ -1,6 +1,13 @@
-// node test/wood.test.js  劈开前后截面积守恒，每半恰好一条劈面
-const assert=require('assert');global.THREE={};const W=require('../js/wood.js');
-for(let s=1;s<40;s++)for(let a=0;a<6.28;a+=.37){const p=W.section(.6,26,.06,s),[A,B]=W.split(p,Math.cos(a),Math.sin(a));
-  assert(Math.abs(W.area(A)+W.area(B)-W.area(p))<1e-9);assert.equal(A.filter(q=>q.cut).length,1);assert.equal(B.filter(q=>q.cut).length,1);assert(W.area(A)/W.area(p)>.4);
-  const c=W.centre(A),[C,D]=W.split(A,-Math.sin(a),Math.cos(a),c.x,c.z);assert(Math.abs(W.area(C)+W.area(D)-W.area(A))<1e-9)}
-assert(W.centre(W.split(W.section(.6),0,1)[0]).x>0,'方向 +z 时先返回右半');console.log('木头几何：通过');
+// node test/wood.test.js  随便从哪儿、哪个角度劈，都只切成两块，面积守恒；一根柴总能在有限几斧内劈完
+const assert=require('assert');global.THREE={};const W=require('../js/wood.js'),R=require('../js/rules.js');
+const convex=p=>{let m=1;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],c=p[(i+2)%p.length],k=(b.x-a.x)*(c.z-b.z)-(b.z-a.z)*(c.x-b.x);m=Math.min(m,k)}return m>-1e-9};
+for(let s=1;s<400;s++){const r=.48+s%33/100;assert(convex(W.section(r,28,.06,s)),'截面必须是凸的 '+s)}
+for(let s=1;s<40;s++)for(let a=0;a<6.28;a+=.37)for(const o of[-.9,-.5,0,.3,.8]){const p=W.turned(W.section(.6,28,.06,s),a),x=o*.6*.93,[A,B]=W.split(p,0,1,x,0);
+  assert(Math.abs(W.area(A)+W.area(B)-W.area(p))<1e-9);assert.equal(A.filter(q=>q.cut).length,1);assert.equal(B.filter(q=>q.cut).length,1);assert(W.centre(A).x>x&&W.centre(B).x<x,'先返回右半');assert(W.chord(p,x).len>0);
+  for(const q of[...A,...B])assert(Math.hypot(q.ox,q.oz)<.66,'原位置跟着走')}
+assert.equal(W.chord(W.section(.6),2).len,0);
+// 模拟乱劈：随机落点和角度
+const tot=[0,0,0],cnt=[0,0,0];for(let s=1;s<3000;s++){const{r}=R.log(2),p=W.section(r,28,.06,s),whole=W.area(p),st=[{p,c:false}];let n=0;while(st.length){n++;assert(n<60,'劈不完');const i=Math.random()*st.length|0,q=st[i];q.p=W.turned(q.p,Math.random()*6);const xs=q.p.map(v=>v.x),a=Math.min(...xs),b=Math.max(...xs),x=a+(b-a)*(.2+Math.random()*.6);
+  if(!R.through(W.chord(q.p,x).len,q.c)){q.c=true;continue}st.splice(i,1);for(const h of W.split(q.p,0,1,x,0))if(!R.small(W.area(h),whole))st.push({p:h,c:false})}
+  const k=r<.56?0:r<.67?1:2;tot[k]+=n;cnt[k]++}
+console.log('木头几何：通过；乱劈平均斧数 细/中/粗',tot.map((t,i)=>(t/cnt[i]).toFixed(1)).join(' / '));

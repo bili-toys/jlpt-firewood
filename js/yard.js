@@ -1,7 +1,7 @@
 /* 院子：场景、斧头、木头动画、天色、篝火。不知道选词和进度。
-   Yard.init(canvas) log(词,转角) turn(角) chop(是否劈开) open(读音,意思) stack() dry() undry() dusk(0~1) pose(名) fire(开) */
+   Yard.init(canvas) log(词,{r,h}) chop(屏幕x,y,落斧回调) aim(x,y) spin(角) fling(角速度) board(词,读音,意思) gather() dusk(0~1) pose(名) fire(开) */
 const Yard=(()=>{
-const T=THREE,R=.6,H=1.15,TOP=.8;let G,S,C,cv,log=null,halves=[],drying=[],piled=[],chips=[],tw=[],axe,axeIn,sun,hemi,glow,flames=[],sparks,hut,grassU={value:0},W=1,HH=1,t=0,last=0,shake=0,still=false,paused=false,fireOn=0,k=0,kTo=0,seed=1,slow=0,bad=0,logRot=0,stuck=null;
+const T=THREE,TOP=.8;let G,S,C,cv,cur=null,stand=[],fallen=[],plank=null,line,vel=0,stop=0,kick=0,piled=[],chips=[],tw=[],axe,axeIn,sun,hemi,glow,flames=[],sparks,hut,grassU={value:0},W=1,HH=1,t=0,last=0,shake=0,still=false,paused=false,fireOn=0,k=0,kTo=0,seed=1,slow=0,bad=0;
 const E={out:x=>1-(1-x)**3,in:x=>x*x*x,io:x=>x<.5?4*x**3:1-(2-2*x)**3/2,lin:x=>x,back:x=>1+2.2*(x-1)**3+1.2*(x-1)**2};
 const anim=(d,f,e='out',delay=0)=>new Promise(r=>{tw.push({t:-delay,d,f,e:E[e],r})});
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},rr=(a,b)=>a+Math.random()*(b-a);
@@ -33,59 +33,86 @@ let stars;function makeStars(){const n=160,a=new Float32Array(n*3);for(let i=0;i
 const DAY=[{s:'#bfe0e4',h:'#e6f4ff',g:'#7c8a55',l:'#fff0d2',i:3.1,hi:1.6,p:[-4,8,4]},{s:'#cfe6dc',h:'#eef6ff',g:'#7c8a55',l:'#fff3dc',i:3.5,hi:1.7,p:[-1.5,9,3.5]},{s:'#f6c98e',h:'#ffe2bd',g:'#7a6a48',l:'#ffb765',i:3.4,hi:1.25,p:[5,4.6,2.5]},{s:'#a0607c',h:'#c9a0c4',g:'#4c4456',l:'#ff8a5c',i:1.9,hi:1.0,p:[6.5,3.2,.5]},{s:'#16203f',h:'#7f93d8',g:'#2b3350',l:'#9db4ff',i:.75,hi:.62,p:[-5,7,-2]}];
 function light(x){const f=Math.min(3.999,x*4),i=f|0,q=f-i,a=DAY[i],b=DAY[i+1],m=(u,v)=>u+(v-u)*q,c=col(a.s,b.s,q);S.background.copy(c);S.fog.color.copy(c);hemi.color.copy(col(a.h,b.h,q));hemi.groundColor.copy(col(a.g,b.g,q));hemi.intensity=m(a.hi,b.hi);sun.color.copy(col(a.l,b.l,q));sun.intensity=m(a.i,b.i);sun.position.set(m(a.p[0],b.p[0]),m(a.p[1],b.p[1]),m(a.p[2],b.p[2]));hut.userData.win.emissiveIntensity=Math.max(0,x-.5)*3;stars.material.opacity=Math.max(0,x-.8)*5}
 /* ---------- 镜头 ---------- */
-const POSE={title:{p:[-.4,2.5,6.6],l:[.2,1.5,-1],w:3.5},work:{p:[0,5.5,4.5],l:[0,.95,-.35],w:3.35},fire:{p:[0,2.5,6.2],l:[0,-.55,0],w:3.3}};
+const POSE={title:{p:[-.4,2.5,6.6],l:[.2,1.5,-1],w:3.5},work:{p:[0,5.5,4.5],l:[0,.95,-.35],w:3.7},fire:{p:[0,2.7,6.2],l:[0,-1.75,0],w:3.9},fireWide:{p:[1.5,2.3,6.2],l:[1.5,.75,0],w:3.6}/* 横屏：火在左，面板在右 */};
 let cam={p:[...POSE.title.p],l:[...POSE.title.l],w:POSE.title.w};
-function pose(n,d=1.5){const a=JSON.parse(JSON.stringify(cam)),b=POSE[n];return anim(d,q=>{const m=(u,v)=>u+(v-u)*q;cam.p=a.p.map((v,i)=>m(v,b.p[i]));cam.l=a.l.map((v,i)=>m(v,b.l[i]));cam.w=m(a.w,b.w);lens()},'io')}
+function pose(n,d=1.5){const a=JSON.parse(JSON.stringify(cam)),b=n==='fire'&&W>HH&&W>=700?POSE.fireWide:POSE[n];return anim(d,q=>{const m=(u,v)=>u+(v-u)*q;cam.p=a.p.map((v,i)=>m(v,b.p[i]));cam.l=a.l.map((v,i)=>m(v,b.l[i]));cam.w=m(a.w,b.w);lens()},'io')}
 // 镜头保证左右至少能看到 w 米
 function lens(){const d=Math.hypot(cam.p[0]-cam.l[0],cam.p[1]-cam.l[1],cam.p[2]-cam.l[2]),a=W/HH,h=Math.max(4.3,cam.w/a);C.aspect=a;C.fov=2*Math.atan(h/2/d)*57.2958;C.updateProjectionMatrix()}
-/* ---------- 木头 ---------- */
-function capGeo(poly,h,rot){const c=Wood.centre(poly),p=[],u=[],n=[],cs=Math.cos(-rot),sn=Math.sin(-rot),V=q=>{p.push(q.x,h+.003,q.z);n.push(0,1,0);const x=q.x*cs+q.z*sn,z=-q.x*sn+q.z*cs;u.push(x/(2.05*R)+.5,.5-z/(2.05*R))};for(let i=0;i<poly.length;i++){V(c);V(poly[(i+1)%poly.length]);V(poly[i])}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));return g}
-const turned=(poly,a)=>poly.map(q=>({x:q.x*Math.cos(a)+q.z*Math.sin(a),z:-q.x*Math.sin(a)+q.z*Math.cos(a),cut:q.cut}));
+/* ---------- 木头 ----------
+   墩子上的每一块：group 的原点在这块的重心，userData={poly(相对重心),h,R,c:裂口}。世界位置 = group 的 x/z 和绕 y 的转角。 */
+function capGeo(poly,y,R){const c=Wood.centre(poly),p=[],u=[],n=[],V=q=>{p.push(q.x,y,q.z);n.push(0,1,0);u.push(q.ox/(2.05*R)+.5,.5-q.oz/(2.05*R))};for(let i=0;i<poly.length;i++){V(c);V(poly[(i+1)%poly.length]);V(poly[i])}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));return g}
 function free(o){S.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();const x=m.material;if(x&&!Array.isArray(x)&&x.userData.own){x.map&&x.map.dispose();x.dispose()}})}
-function build(word){const g=new T.Group(),poly=Wood.section(R,28,.06,++seed),m=Wood.piece(poly,H,R);const b=Wood.brand([{text:word,size:word.length>3?120:165,y:256,bold:true,fit:430}],{crack:true});b.userData.own=true;const cap=new T.Mesh(capGeo(poly,H,0),b);cap.receiveShadow=true;g.add(m,cap);g.userData={poly,brand:b,word,prop:true};return g}
-async function setLog(word,rot){if(log)free(log);halves=[];stuck=null;log=build(word);logRot=rot;S.add(log);log.rotation.y=rot;await anim(.5,q=>{log.position.set(0,TOP+(1-q)*2.4,0);log.rotation.x=(1-q)*.3},'in');land();anim(.2,q=>{log.scale.set(1+Math.sin(q*3.14)*.03,1-Math.sin(q*3.14)*.04,1+Math.sin(q*3.14)*.03)},'lin')}
-function land(){if(!still)shake=Math.max(shake,.05);puff(0,TOP,0,5,.6)}
-function turn(a){logRot=a;if(log&&!halves.length)log.rotation.y=a}
+// 用世界坐标的多边形造一块，立在墩子上
+function part(world,h,R,ink){const c=Wood.centre(world),poly=world.map(q=>({...q,x:q.x-c.x,z:q.z-c.z})),g=new T.Group(),m=Wood.piece(poly,h,R);m.position.y=-h/2;g.add(m);if(ink){const k=new T.Mesh(capGeo(poly,h/2+.003,R),ink);k.receiveShadow=true;g.add(k)}g.position.set(c.x,TOP+h/2,c.z);g.userData={poly,h,R,c:false,prop:true};S.add(g);return g}
+const world=g=>Wood.turned(g.userData.poly,g.rotation.y,g.position.x,g.position.z);
+async function log(word,{r,h}){const ink=Wood.brand([{text:word,size:word.length>3?130:word.length>2?150:190,y:256,bold:true,fit:440}]);ink.userData.own=true;const poly=Wood.section(r,28,.06,++seed);cur={r,h,ink,whole:Wood.area(poly)};const g=part(poly,h,r,ink);g.userData.ring=true;stand=[g];vel=0;const y=TOP+h/2,z=rr(-.35,.35);
+  await anim(.36,q=>{g.position.y=y+(1-q)*2.6;g.rotation.x=(1-q)*.3;g.rotation.z=(1-q)*z},'in');if(!still)shake=Math.max(shake,.03+r*.06);puff(0,TOP,0,4+r*6|0,.6);anim(.2,q=>{const b=Math.sin(q*3.14);g.scale.set(1+b*.03,1-b*.05,1+b*.03)},'lin')}
+// 转：墩子连同上面的木头一起转；fling 松手后带惯性
+function spin(a){if(!a)return;block.rotation.y+=a;const c=Math.cos(a),n=Math.sin(a);for(const g of stand){const{x,z}=g.position;g.position.x=x*c+z*n;g.position.z=-x*n+z*c;g.rotation.y+=a}}
+/* ---------- 瞄准：手指/鼠标落在哪块、哪条线 ---------- */
+const ray=new T.Raycaster(),pt=new T.Vector2(),plane=new T.Plane(new T.Vector3(0,1,0),0),V3=new T.Vector3();
+function target(px,py){if(!stand.length)return null;let g=null,x=0;
+  if(px==null){g=stand.reduce((a,b)=>Wood.area(b.userData.poly)>Wood.area(a.userData.poly)?b:a);x=g.position.x}
+  else{const r=cv.getBoundingClientRect();pt.set((px-r.left)/r.width*2-1,1-(py-r.top)/r.height*2);C.updateMatrixWorld();ray.setFromCamera(pt,C);const hit=ray.intersectObjects(stand,true)[0];
+    if(hit){g=hit.object;while(!stand.includes(g))g=g.parent;x=hit.point.x}else{plane.constant=-(TOP+cur.h);if(!ray.ray.intersectPlane(plane,V3))return null;let best=.22;for(const o of stand)for(const q of world(o)){const d=Math.hypot(q.x-V3.x,q.z-V3.z);if(d<best){best=d;g=o;x=V3.x}}if(!g)return null}}
+  const w=world(g),xs=w.map(q=>q.x),a=Math.min(...xs),b=Math.max(...xs),e=Math.min(.09,(b-a)*.3);x=Math.min(b-e,Math.max(a+e,x));
+  // 已经裂了口的，落点离裂口近就顺着裂口劈
+  const c=g.userData.c;if(c){const k=Math.cos(g.rotation.y-c.yaw);if(k>.9&&Math.abs(x-(g.position.x+c.dx))<.2)x=g.position.x+c.dx}
+  return{g,w,x,...Wood.chord(w,x)}}
+function aim(px,py){const t=px==null?null:target(px,py);line.visible=!!t;if(t){line.position.set(t.x,TOP+cur.h+.012,(t.z0+t.z1)/2);line.scale.z=Math.max(.05,t.len)}return!!t}
 function puff(x,y,z,n,v){for(let i=0;i<n;i++){const c=chips.length<90?new T.Mesh(puff.g||(puff.g=new T.BoxGeometry(.11,.025,.045)),puff.m||(puff.m=[std('#e7c38d'),std('#c99558'),std('#6a5340')])[i%3]):chips.shift();c.material=puff.m[i%3];c.castShadow=true;const a=rr(0,6.3),s=rr(.4,1.5)*v;c.position.set(x+Math.cos(a)*.12,y+.05,z+Math.sin(a)*.12);c.scale.setScalar(rr(.5,1.4));c.userData={vx:Math.cos(a)*s,vy:rr(1.2,3.4)*v,vz:Math.sin(a)*s,r:rr(-9,9),q:rr(-9,9),on:true};S.add(c);chips.push(c)}}
 /* ---------- 斧头 ---------- */
-async function swing(y,x=0,quick){axe.visible=true;axe.position.set(x+.05,y+.36,2.15);const up=1.55;await anim(quick?.1:.17,q=>axe.rotation.x=up+(1-q)*.5,'out');await anim(quick?.09:.11,q=>axe.rotation.x=up-(up+.03)*q,'in')}
-function lift(d=.12){return anim(.3,q=>{axe.rotation.x=-.03+q*2},'in',d).then(()=>{axe.visible=false})}
-/* 劈：through=true 直接劈开；否则斧头卡住，裂一条缝 */
-async function chop(through){await swing(TOP+H-(stuck?.22:0));if(!still)shake=through?.16:.09;if(!through){puff(0,TOP+H,0,6,.8);stuck=1;const r=log.rotation.y;await anim(.28,q=>{log.rotation.y=r+Math.sin(q*12)*.03*(1-q);log.position.y=TOP-Math.sin(q*3.14)*.03},'lin');await lift(0);return}
-  stuck=null;puff(0,TOP+H*.8,0,14,1.15);const u=log.userData,p=turned(u.poly,logRot),two=Wood.split(p,0,1);S.remove(log);halves=two.map((q,i)=>{const g=new T.Group(),m=Wood.piece(q,H,R),cap=new T.Mesh(capGeo(q,H,logRot),u.brand);cap.receiveShadow=true;g.add(m,cap);g.userData={poly:q,side:i?-1:1,prop:true};g.position.set(0,TOP,0);S.add(g);return g});
-  log.children[0].geometry.dispose();log.children[1].geometry.dispose();log.userData.split=true;
-  await anim(.13,q=>{for(const h of halves){h.position.x=h.userData.side*.16*q;h.rotation.z=-h.userData.side*.1*q}},'out');lift()}
-// 两半像书一样打开
-async function open(read,mean){const tx=[Wood.brand([{text:mean,size:104,y:250,wrap:true,fit:440,sans:true,bold:true}],{w:512,h:490}),Wood.brand([{text:read,size:128,y:245,bold:true,fit:440}],{w:512,h:490})];
-  halves.forEach((h,i)=>{const s=h.userData.side;tx[i].userData.own=true;const f=new T.Mesh(new T.PlaneGeometry(1.14,1.09),tx[i]);f.position.set(-s*.004,H/2,0);f.rotation.y=-s*Math.PI/2;f.receiveShadow=true;h.add(f);h.rotation.order='XYZ'});
-  await anim(.62,q=>{for(const h of halves){const s=h.userData.side;h.position.set(s*(.16+.5*q),TOP+Math.sin(q*3.14)*.32+.04*q,.42*q);h.rotation.set(-.62*q,s*Math.PI/2*q,-s*.1*(1-q))}},'back')}
-/* ---------- 码柴 / 晾着 ---------- */
-const slot=i=>{const row=i/7|0,c=i%7;return[-1.95+c*.37+(row%2)*.15,.02+row*.3,-2.6]};
-async function stack(){const hs=halves;await anim(.26,q=>{for(const h of hs){const s=h.userData.side;h.position.set(s*(.66-.26*q),TOP+.04*(1-q),.42*(1-q));h.rotation.set(-.62*(1-q),s*Math.PI/2*(1-q),0)}},'io');
-  await Promise.all([swing(TOP+H,0,true)]);if(!still)shake=.12;puff(0,TOP+H*.7,0,12,1.1);const ps=[];hs.forEach(h=>{const s=h.userData.side,c=Wood.centre(h.userData.poly);Wood.split(h.userData.poly,1,0,c.x,c.z).forEach((q,j)=>{const e=Wood.centre(q),qq=q.map(v=>({x:v.x-e.x,z:v.z-e.z,cut:v.cut})),m=Wood.piece(qq,H,R);m.geometry.translate(0,-H/2,0);m.position.set(s*.4+e.x,TOP+H/2,e.z);m.userData.prop=true;S.add(m);ps.push(m)});free(h)});log.userData.brand.map.dispose();log.userData.brand.dispose();log=null;halves=[];lift(.02);
-  await Promise.all(ps.map((m,i)=>{const a=m.position.clone(),[x,y,z]=slot(piled.length+i),rx=rr(-.2,.2);return anim(.62,q=>{m.position.set(a.x+(x-a.x)*q,a.y+(y+.17-a.y)*q+Math.sin(q*3.14)*1.5,a.z+(z-a.z)*q);m.scale.setScalar(1-.36*q);m.rotation.set(-Math.PI/2*q-Math.sin(q*3.14)*(i%2?2:-2)*.6,0,(Math.PI/4+Math.PI/2*((i*3+piled.length/4)%4|0)+rx)*q)},'io',i*.06)}));
-  piled.push(...ps)}
-const DRY=[[1.35,-1.75],[.95,-3],[2.25,-2.9],[1.6,-4.2],[2.9,-4.2],[.4,-4.3],[3.4,-3],[2.2,-5.4],[1,-5.5],[3.4,-5.5]];
-async function dry(){const hs=halves;await anim(.4,q=>{for(const h of hs){const s=h.userData.side;h.position.set(s*.66*(1-q),TOP+.04*(1-q),.42*(1-q));h.rotation.set(-.62*(1-q),s*Math.PI/2*(1-q),0)}},'io');const w=log.userData.word;hs.forEach(free);log.userData.brand.map.dispose();log.userData.brand.dispose();log=null;halves=[];
-  const g=build(w);g.rotation.y=0;S.add(g);// 占用最靠前的空位
-  let i=0;while(drying.some(d=>d.userData.slot===i))i++;g.userData.slot=i;const[x,z]=DRY[i%DRY.length];drying.push(g);await anim(.6,q=>{g.position.set(x*q,TOP*(1-q)+Math.sin(q*3.14)*1.1,z*q);g.rotation.y=q*5.9},'io')}
-async function undry(word,rot){const i=drying.findIndex(g=>g.userData.word===word);if(i<0)return setLog(word,rot);log=drying.splice(i,1)[0];halves=[];stuck=null;logRot=rot;const a=log.position.clone(),r=log.rotation.y%6.2832;await anim(.6,q=>{log.position.set(a.x*(1-q),a.y+(TOP-a.y)*q+Math.sin(q*3.14)*1.2,a.z*(1-q));log.rotation.y=r+(rot+6.2832-r)*q},'io');log.rotation.y=rot;land()}
+async function swing(t){axe.visible=true;const y=TOP+cur.h+.36,z=2.15+(t.z0+t.z1)/2,up=1.5;await anim(.085,q=>{axe.position.set(t.x+.05+.25*(1-q),y+.15*(1-q),z);axe.rotation.x=up+q*.28},'out');await anim(.075,q=>{axe.rotation.x=up+.28-(up+.31)*q},'in')}
+const lift=(d=.1)=>{const n=++lift.n;return anim(.24,q=>{if(n===lift.n)axe.rotation.x=-.03+q*1.9},'in',d).then(()=>{if(n===lift.n)axe.visible=false})};lift.n=0;
+/* 劈一斧。返回 {miss} 或 {through:劈开了, left:墩子上还剩几块, fell:掉下去几块, thick}；onHit 在斧头落下的那一刻调用 */
+async function chop(px,py,onHit){const t=target(px,py);line.visible=false;if(!t)return{miss:true};vel=0;lift.n++;const g=t.g,thick=t.len,through=Rules.through(t.len,!!g.userData.c);await swing(t);
+  onHit&&onHit({through,thick});stop=through?.035+thick*.02:.06;if(!still){shake=through?.07+thick*.06:.07;kick=through?.1+thick*.08:.06}
+  if(!through){puff(t.x,TOP+cur.h,(t.z0+t.z1)/2,6,.8);crack(t);lift(.12);return{through,left:stand.length,fell:0,thick}}
+  puff(t.x,TOP+cur.h*.85,(t.z0+t.z1)/2,7+thick*8|0,1.1);const two=Wood.split(t.w,0,1,t.x,0),u=g.userData;stand.splice(stand.indexOf(g),1);free1(g);let fell=0;
+  two.forEach((q,i)=>{const s=i?-1:1,o=part(q,u.h,u.R,cur.ink);if(Rules.small(Wood.area(q),cur.whole)){fell++;topple(o,s)}else{stand.push(o);const x=o.position.x,to=Math.max(-.6,Math.min(.6,x+s*.07));anim(.22,k=>{o.position.x=x+(to-x)*k;o.rotation.z=-s*.07*Math.sin(k*3.14)},'out')}});
+  lift(.06);return{through,left:stand.length,fell,thick}}
+// 只拿掉这一块的网格，烙字材质留给劈出来的两块
+function free1(g){S.remove(g);g.traverse(m=>m.geometry&&m.geometry.dispose())}
+// 没劈透：上宽下窄裂开一道口子
+function crack(t){const g=t.g,u=g.userData,w=t.w,dx=t.x-g.position.x;u.c={dx,yaw:g.rotation.y};const yaw=g.rotation.y,two=Wood.split(w,0,1,t.x,0);g.traverse(m=>m.geometry&&m.geometry.dispose());g.clear();
+  const hinge=two.map((q,i)=>{const s=i?-1:1,a=new T.Group(),poly=q.map(v=>({...v,x:v.x-t.x,z:v.z-g.position.z})),m=Wood.piece(poly,u.h,u.R),k=new T.Mesh(capGeo(poly,u.h+.003,u.R),cur.ink);k.receiveShadow=true;a.add(m,k);a.position.set(dx,-u.h/2,0);a.userData.s=s;return a});const hold=new T.Group();hold.rotation.y=-yaw;hold.add(...hinge);g.add(hold);
+  anim(.2,q=>{for(const a of hinge)a.rotation.z=-a.userData.s*.055*q},'back')}
+// 倒下去：朝外翻 90 度，树皮着地，劈面朝上
+const Q1=new T.Quaternion(),Q2=new T.Quaternion(),UP=new T.Vector3(0,1,0),AX=new T.Vector3();
+async function topple(o,s){const u=o.userData,x0=o.position.x,z0=o.position.z,y0=o.position.y;let d=0,best=-1;const base=Math.atan2(z0*1.2+.35,s*.75);for(let i=0;i<8;i++){const a=base+rr(-.75,.75),m=fallen.length?Math.min(...fallen.map(f=>Math.abs(Math.atan2(Math.sin(f.userData.dir-a),Math.cos(f.userData.dir-a))))):3;if(m>best){best=m;d=a}}
+  const dx=Math.cos(d),dz=Math.sin(d),rest=Math.max(...u.poly.map(q=>q.x*dx+q.z*dz))*.95,far=1.12+u.h/2+rr(0,.22),yaw=rr(-.3,.3);u.dir=d;u.down=false;fallen.push(o);AX.set(dz,0,-dx);const ax=AX.clone();
+  const set=(tip,y,k)=>{Q1.setFromAxisAngle(ax,tip);Q2.setFromAxisAngle(UP,k*yaw);o.quaternion.copy(Q2).multiply(Q1);o.position.set(x0+(dx*far-x0)*k,y,z0+(dz*far-z0)*k)};
+  await anim(.46,q=>set(1.5708*Math.min(1,q*1.12),y0+(rest-y0)*q*q+Math.sin(q*3.14)*.16,q),'lin');u.down=true;puff(dx*far,rest*.4,dz*far,3,.45);if(!still)shake=Math.max(shake,.025);dispatchEvent(new CustomEvent('woodland',{detail:Wood.area(u.poly)}));
+  await anim(.17,q=>{o.position.y=rest+Math.sin(q*3.14)*.07;},'lin')}
+/* ---------- 词板：劈完以后立在墩子上 ---------- */
+async function board(word,read,mean){const b=new T.Group(),m=new T.Mesh(new T.BoxGeometry(2.5,1.4,.09),Wood.mats().plank);m.castShadow=m.receiveShadow=true;const same=read===word,k=Wood.brand([{text:word,size:same?220:190,y:same?200:170,bold:true,fit:900},...(same?[]:[{text:read,size:92,y:318,bold:true,fit:900,color:'#a8321f'}]),{text:mean,size:94,y:same?430:456,sans:true,bold:true,fit:930,wrap:mean.length>14}],{w:1024,h:573});k.userData.own=true;const f=new T.Mesh(new T.PlaneGeometry(2.5,1.4),k);f.position.z=.048;b.add(m,f);b.userData.prop=true;S.add(b);plank=b;
+  await anim(.42,q=>{b.position.set(0,TOP+.1+.56*q,.12);b.rotation.x=-1.45+.83*q;b.scale.setScalar(.55+.45*q)},'back')}
+/* ---------- 收拾：地上的柴码到后面，词板收走 ---------- */
+const COL=7,MAX=45,cols=new Array(COL).fill(0);
+// 给一块柴找位置：最长的劈面朝下躺平，码到目前最矮的一列上
+function berth(poly){let e=0,a=0,k=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length],l=Math.hypot(q.x-p.x,q.z-p.z);if(p.cut&&l>e){e=l;k=i;a=Math.atan2(q.z-p.z,q.x-p.x)}});let t=Wood.turned(poly,a);if(t[k].z<0){a+=Math.PI;t=Wood.turned(poly,a)}
+  const X=t.map(p=>p.x),Z=t.map(p=>p.z),w=Math.max(...X)-Math.min(...X),sc=Math.min(.62,.54/w),c=cols.indexOf(Math.min(...cols)),y=cols[c]+Math.max(...Z)*sc;cols[c]+=(Math.max(...Z)-Math.min(...Z))*sc*.94;return{yaw:a+rr(-.05,.05),sc,x:-1.75+c*.57+rr(-.02,.02),y:.02+y,z:-2.7+rr(-.06,.06)}}
+async function gather(){const b=plank,ps=fallen;plank=null;fallen=[];const jobs=[];if(b)jobs.push(anim(.3,q=>{b.position.y=TOP+.66+q*.5;b.position.z=.12-q*1.2;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
+  const n=piled.length,k=new T.Quaternion(),lie=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);piled.push(...ps);
+  ps.forEach((o,i)=>{const at=n+i,a=o.position.clone(),q0=o.quaternion.clone(),{yaw,sc,x,y,z}=berth(o.userData.poly),q1=lie.clone().multiply(k.setFromAxisAngle(UP,yaw));
+    jobs.push(anim(.55,q=>{o.position.set(a.x+(x-a.x)*q,a.y+(y-a.y)*q+Math.sin(q*3.14)*1.5,a.z+(z-a.z)*q);o.quaternion.slerpQuaternions(q0,q1,q);o.scale.setScalar(at<MAX?1-(1-sc)*q:Math.max(.01,1-q))},'io',i*.045).then(()=>{dispatchEvent(new CustomEvent('woodstack',{detail:i}));if(at>=MAX){piled.splice(piled.indexOf(o),1);free1(o)}}))});
+  await Promise.all(jobs)}
 /* ---------- 篝火 ---------- */
-let block,pit;function fire(on){fireOn=on?1:0;block.visible=!on;for(const c of chips)S.remove(c);chips.length=0;if(log)free(log),log=null;if(pit){free(pit);pit=null}if(on){pit=new T.Group();for(let i=0;i<6;i++){const a=i/6*6.283,m=piled.pop()||Wood.piece(Wood.split(Wood.section(.3,12,.05,i+3),0,1)[0],H,.3);m.position.set(Math.cos(a)*.34,.34,Math.sin(a)*.34);m.rotation.set(0,0,0);m.rotation.order='YXZ';m.rotation.set(.62,-a-Math.PI/2,0);m.scale.setScalar(.62);pit.add(m)}for(let i=0;i<11;i++){const a=i/11*6.283;const s=add(new T.SphereGeometry(.17,7,5),std('#77727a',{flatShading:true}),Math.cos(a)*.86,.06,Math.sin(a)*.86,pit);s.scale.y=.7;s.rotation.y=i}S.add(pit)}}
+let block,pit;function fire(on){fireOn=on?1:0;block.visible=!on;for(const c of chips)S.remove(c);chips.length=0;line.visible=false;if(pit){free(pit);pit=null}if(on){pit=new T.Group();for(let i=0;i<6;i++){const a=i/6*6.283,m=piled.pop()||part(Wood.split(Wood.section(.5,20,.05,i+3),0,1)[0],1.1,.5);m.position.set(Math.cos(a)*.34,.34,Math.sin(a)*.34);m.quaternion.identity();m.rotation.order='YXZ';m.rotation.set(.62,-a-Math.PI/2,0);m.scale.setScalar(.6);pit.add(m)}for(let i=0;i<11;i++){const a=i/11*6.283;const s=add(new T.SphereGeometry(.17,7,5),std('#77727a',{flatShading:true}),Math.cos(a)*.86,.06,Math.sin(a)*.86,pit);s.scale.y=.7;s.rotation.y=i}S.add(pit)}}
 // 重来：取消所有进行中的动画（它们的后续步骤不再执行），清掉全部木头
-function reset(){tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);piled.length=drying.length=0;halves=[];log=null;stuck=null;axe.visible=false;shake=0;fire(false)}
+function reset(){tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);piled.length=0;cols.fill(0);stand=[];fallen=[];plank=cur=null;axe.visible=false;shake=kick=vel=stop=0;lift.n++;fire(false)}
 /* ---------- 主循环 ---------- */
 function init(canvas,reduced){cv=canvas;still=reduced;G=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});G.shadowMap.enabled=true;G.toneMapping=T.ACESFilmicToneMapping;G.toneMappingExposure=1.05;S=new T.Scene();S.background=new T.Color('#bfe0e4');S.fog=new T.Fog('#bfe0e4',11,38);C=new T.PerspectiveCamera(45,1,.1,90);
   hemi=new T.HemisphereLight('#fff','#777',1.5);S.add(hemi);sun=new T.DirectionalLight('#fff',3);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.5,far:24});sun.shadow.bias=-.0006;sun.shadow.normalBias=.025;S.add(sun);
   ground();grass();house();for(const[x,z,s]of[[-5.5,-9,1.25],[-8,-12,1.6],[-3.2,-13,1.5],[7.6,-13,1.7],[-11,-8,1.3],[10.5,-10,1.4],[0,-16,1.8],[5,-17,1.9],[-6.5,-5,1],[8,-5.5,1.05]])pine(x,z,s);
-  block=Wood.piece(Wood.section(.98,30,.07,4),TOP,.98,true);S.add(block);makeAxe();makeFire();makeStars();light(0);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispatchEvent(new Event('yardlost'))});resize();requestAnimationFrame(frame)}
+  block=Wood.piece(Wood.section(.98,30,.07,4),TOP,.98,true);S.add(block);line=new T.Mesh(new T.BoxGeometry(.028,.006,1),new T.MeshBasicMaterial({color:'#b5402f',transparent:true,opacity:.75}));line.visible=false;S.add(line);makeAxe();makeFire();makeStars();light(0);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispatchEvent(new Event('yardlost'))});resize();requestAnimationFrame(frame)}
 function resize(){const r=cv.getBoundingClientRect();W=Math.max(1,r.width);HH=Math.max(1,r.height);G.setPixelRatio(Math.min(devicePixelRatio||1,2)*(slow?.7:1));G.setSize(W,HH,false);lens()}
-function frame(now){requestAnimationFrame(frame);if(document.hidden||paused){last=now;return}const raw=(now-last)/1000;last=now;const dt=Math.min(.05,raw);t+=dt;grassU.value=still?0:t;if(raw<.2){bad=raw>.026?bad+1:Math.max(0,bad-.5);if(bad>70&&!slow){slow=1;resize()}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden||paused){last=now;return}const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);t+=dt;if(stop>0){stop-=dt;dt*=.08}if(vel){spin(vel*dt);vel*=Math.pow(.02,dt);if(Math.abs(vel)<.02)vel=0}grassU.value=still?0:t;if(raw<.2){bad=raw>.026?bad+1:Math.max(0,bad-.5);if(bad>70&&!slow){slow=1;resize()}}
   for(const o of tw.slice()){o.t+=dt;if(o.t<0)continue;const q=Math.min(1,o.t/o.d);o.f(o.e(q));if(q>=1){tw.splice(tw.indexOf(o),1);o.r()}}
   if(Math.abs(kTo-k)>.0005){k+=(kTo-k)*Math.min(1,dt*1.1);light(k)}
   for(const c of chips){const u=c.userData;if(!u.on)continue;u.vy-=11*dt;c.position.x+=u.vx*dt;c.position.y+=u.vy*dt;c.position.z+=u.vz*dt;c.rotation.x+=u.r*dt;c.rotation.z+=u.q*dt;const fl=Math.hypot(c.position.x,c.position.z)<.95&&block.visible?TOP+.015:.03;if(c.position.y<fl&&u.vy<0){if(u.vy<-1.4){c.position.y=fl;u.vy*=-.3;u.vx*=.5;u.vz*=.5}else{c.position.y=fl;u.on=false;c.rotation.x=c.rotation.z=0}}}
-  flames.forEach((o,i)=>{const a=o.material;a.opacity+=((fireOn?.62:0)-a.opacity)*dt*3;o.visible=a.opacity>.01;const f=1+.22*Math.sin(t*(7+i)+i*2)+.12*Math.sin(t*17+i);o.scale.set(.9+.12*Math.sin(t*5+i),f*(1.25-Math.abs(i-3)*.17),1);o.rotation.z=Math.sin(t*3+i)*.09});
+  flames.forEach((o,i)=>{const a=o.material;a.opacity+=((fireOn?.36:0)-a.opacity)*dt*3;o.visible=a.opacity>.01;const f=1+.22*Math.sin(t*(7+i)+i*2)+.12*Math.sin(t*17+i);o.scale.set(.9+.12*Math.sin(t*5+i),f*(1.25-Math.abs(i-3)*.17),1);o.rotation.z=Math.sin(t*3+i)*.09});
   glow.intensity+=((fireOn?30+Math.sin(t*11)*4+Math.sin(t*23)*3:0)-glow.intensity)*Math.min(1,dt*6);
   const sp=sparks.geometry.attributes.position;sparks.visible=glow.intensity>1;if(sparks.visible){for(let i=0;i<sp.count;i++){let y=sp.getY(i)+dt*(.7+i%5*.25),x=sp.getX(i)+Math.sin(t*2+i)*dt*.25;if(y>3.4||y<0){y=rr(.3,.9);x=rr(-.2,.2);sp.setZ(i,rr(-.2,.2))}sp.setX(i,x);sp.setY(i,y)}sp.needsUpdate=true}
-  shake*=Math.pow(.001,dt);const b=still?0:1;C.position.set(cam.p[0]+Math.sin(t*.3)*.06*b+rr(-.5,.5)*shake,cam.p[1]+rr(-.5,.5)*shake,cam.p[2]);C.lookAt(cam.l[0],cam.l[1],cam.l[2]);G.render(S,C)}
-return{init,resize,log:setLog,turn,chop,open,stack,dry,undry,pose,fire,reset,dusk:x=>kTo=x,duskNow:x=>{k=kTo=x;light(x)},snap(n){const p=POSE[n];cam={p:[...p.p],l:[...p.l],w:p.w};lens()},pause:b=>paused=b,stats:()=>({calls:G.info.render.calls,tris:G.info.render.triangles,geo:G.info.memory.geometries,tex:G.info.memory.textures,piled:piled.length,drying:drying.length})}})();
+  shake*=Math.pow(.001,dt);kick*=Math.pow(.0005,dt);const b=still?0:1;C.position.set(cam.p[0]+Math.sin(t*.3)*.06*b+rr(-.5,.5)*shake,cam.p[1]+rr(-.5,.5)*shake-kick*.7,cam.p[2]-kick*.7);C.lookAt(cam.l[0],cam.l[1],cam.l[2]);G.render(S,C)}
+return{init,resize,log,chop,aim,spin,fling:v=>{vel=Math.max(-9,Math.min(9,v))},board,gather,pose,fire,reset,dusk:x=>kTo=x,duskNow:x=>{k=kTo=x;light(x)},snap(n){const p=POSE[n];cam={p:[...p.p],l:[...p.l],w:p.w};lens()},pause:b=>paused=b,stats:()=>({calls:G.info.render.calls,tris:G.info.render.triangles,geo:G.info.memory.geometries,tex:G.info.memory.textures,piled:piled.length,stand:stand.length,fallen:fallen.length}),pieces:()=>stand.map(g=>{const p=g.position.clone();p.y=TOP+cur.h;p.project(C);const r=cv.getBoundingClientRect();return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height,a:Wood.area(g.userData.poly),c:!!g.userData.c}})}})();
