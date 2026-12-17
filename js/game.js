@@ -1,8 +1,8 @@
 (()=>{
 const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms)),KEY='firewood_v1',REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fresh=()=>({seen:{N5:[],N4:[],N3:[]},total:0,chops:0,snd:true,tips:0});let D=fresh();
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){const f=fresh();D={...f,...o,seen:{...f.seen}};for(const l in f.seen)if(o.seen&&Array.isArray(o.seen[l]))D.seen[l]=o.seen[l]}}catch(e){}
+const fresh=()=>({seen:{N5:[],N4:[],N3:[]},rec:{N5:{},N4:{},N3:{}},run:0,total:0,chops:0,snd:true,tips:0});let D=fresh();
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){const f=fresh();D={...f,...o,seen:{...f.seen},rec:{...f.rec}};if(!(D.run>=0))D.run=0;for(const l in f.rec){const r=o.rec&&o.rec[l];if(r&&typeof r==='object')for(const k in r)if(Array.isArray(r[k])&&r[k][0]>0&&r[k][1]>=0)D.rec[l][k]=r[k]}for(const l in f.seen)if(o.seen&&Array.isArray(o.seen[l]))D.seen[l]=o.seen[l]}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 /* ---------- 声音 ---------- */
 let AC=null,fireSnd=0;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
@@ -43,7 +43,7 @@ async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();i
   if(D.tips>=2||G.n>1)hint('');
   if(o.left){G.st='log';flush();return}
   // 墩子空了：词和意思立在墩子上
-  G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]);D.total++;D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await wait(140);if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
+  G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]),D.rec[w.lv][w[0]]=[1,run.no];else{const r=D.rec[w.lv][w[0]];D.rec[w.lv][w[0]]=[(r?r[0]:1)+1,run.no]}D.run=run.no;D.total++;D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await wait(140);if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,Math.max(1600,2900-(from-run.at)))/* 意思早就看见了，词板可以短一些；一两斧就劈完的词仍多停一会儿 */;G.skip=()=>{if(performance.now()-from>900){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
 async function finish(){const run=G;G.st='end';Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);await wait(800);if(G!==run)return;Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button>';
@@ -59,7 +59,7 @@ let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author(
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
 $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《一柴一会》JLPT 单词小玩具').then(s=>s&&toast(s))
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
-async function begin(){const b=Rules.bundle(WORDS,D.seen);G={q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
+async function begin(){const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
 function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
