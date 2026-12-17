@@ -27,6 +27,8 @@ const centre=p=>({x:p.reduce((s,a)=>s+a.x,0)/p.length,z:p.reduce((s,a)=>s+a.z,0)
 function chord(p,x){const z=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if((a.x>=x)!==(b.x>=x))z.push(a.z+(b.z-a.z)*(x-a.x)/(b.x-a.x))}return z.length<2?{len:0,z0:0,z1:0}:{len:Math.abs(z[0]-z[1]),z0:Math.min(...z),z1:Math.max(...z)}}
 // 点到截面的距离，在里面就是 0（截面是凸的）
 function distance(p,x,z){let d=1e9,pos=0,neg=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],ux=b.x-a.x,uz=b.z-a.z,l=ux*ux+uz*uz;if(l<1e-12)continue;const c=ux*(z-a.z)-uz*(x-a.x),k=Math.max(0,Math.min(1,((x-a.x)*ux+(z-a.z)*uz)/l));c>0?pos++:neg++;d=Math.min(d,Math.hypot(a.x+ux*k-x,a.z+uz*k-z))}return pos&&neg?d:0}
+// 两块凸截面之间的空隙：d<0 表示重叠；(x,z) 是从 A 指向 B 的分离方向
+function gap(A,B){let o={d:-1e9,x:1,z:0};for(const[P,Q,s]of[[A,B,1],[B,A,-1]]){const c=centre(P);for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],l=Math.hypot(b.x-a.x,b.z-a.z);if(l<1e-6)continue;let x=(b.z-a.z)/l,z=-(b.x-a.x)/l;if((a.x-c.x)*x+(a.z-c.z)*z<0){x=-x;z=-z}let d=1e9;for(const q of Q)d=Math.min(d,(q.x-a.x)*x+(q.z-a.z)*z);if(d>o.d)o={d,x:x*s,z:z*s}}}return o}
 const turned=(p,a,dx=0,dz=0)=>p.map(q=>({...q,x:q.x*Math.cos(a)+q.z*Math.sin(a)+dx,z:-q.x*Math.sin(a)+q.z*Math.cos(a)+dz}));
 function geometry(poly,h,R){const part=[[],[],[]],n=poly.length,g=new T.BufferGeometry();
   for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%n],l=Math.hypot(b.x-a.x,b.z-a.z);if(l<1e-6)continue;const ux=(b.x-a.x)/l,uz=(b.z-a.z)/l,nx=uz,nz=-ux,c=a.cut?2:0;const N=p=>{if(c)return[nx,0,nz];return[nx,0,nz]};
@@ -44,5 +46,5 @@ function brand(lines,{w=512,h=512}={}){const c=mk(w,h),d=c.getContext('2d');d.te
     const mw=Math.max(...rows.map(r=>d.measureText(r).width));if(mw>fit){s*=fit/mw;d.font=face(s)}
     rows.forEach((r,i)=>{const y=l.y+(i-(rows.length-1)/2)*s*1.25;d.fillStyle=l.color||'#3a1b0a';d.shadowColor=l.color||'#7a3d12';d.shadowBlur=s*.12;d.fillText(r,w/2,y);d.shadowBlur=0;d.fillText(r,w/2,y)})}
   return new T.MeshStandardMaterial({map:tex(c),transparent:true,roughness:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})}
-return{section,split,chord,distance,turned,area,centre,geometry,piece,brand,mats}})();
+return{section,split,chord,distance,gap,turned,area,centre,geometry,piece,brand,mats}})();
 if(typeof module!=='undefined')module.exports=Wood;
