@@ -60,7 +60,7 @@ function support(){$('by').innerHTML=by();const el=$('sup');if(!el)return;const 
 // 分享图：发图片或发链接
 let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author();pic=Poster.draw({words:G.done,photo:Yard.photo(),qr:Platform.qr(),author:a&&a.name});$('pic').src=pic.toDataURL('image/jpeg',.9);$('sendurl').textContent=Platform.inApp()?'发链接':'复制链接';$('sendpic').textContent=Platform.inApp()?'发图片':'保存图片';$('card').classList.remove('off')}
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
-$('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《一柴一会》JLPT 单词小玩具').then(s=>s&&toast(s))
+$('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《我在B站劈柴》JLPT 单词小玩具').then(s=>s&&toast(s))
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 // 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
 const veil=v=>$('veil').style.opacity=v;

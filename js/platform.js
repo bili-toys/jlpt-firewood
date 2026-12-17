@@ -21,7 +21,7 @@ async function shareLink(text){if(app)try{await toy().share({path:'index.html'})
   return await copy(text+' '+link())?'链接已复制':'复制失败'}
 // 图片：App 里拉起分享面板，网页里下载
 async function sharePicture(canvas){const d=canvas.toDataURL('image/jpeg',.88);if(app)try{await toy().sharePicture({base64Data:d});return''}catch(e){return'图片发送失败'}
-  const a=document.createElement('a');a.href=d;a.download='一柴一会.jpg';document.body.appendChild(a);a.click();a.remove();return'图片已保存'}
+  const a=document.createElement('a');a.href=d;a.download='我在B站劈柴.jpg';document.body.appendChild(a);a.click();a.remove();return'图片已保存'}
 const now=(f,tip)=>{const t=toy();if(!t)return Promise.resolve(tip);let p;try{p=f(t)}catch(e){return Promise.resolve(tip)}return Promise.race([Promise.resolve(p).then(()=>'',()=>tip),new Promise(r=>setTimeout(r,5000,tip))])};
 const follow=()=>SITE.mid?now(t=>t.navigate({type:'space',id:SITE.mid}),'点作者头像关注'):Promise.resolve('点作者头像关注');
 const charge=()=>now(t=>t.openChargePanel({minPrice:SITE.charge}),'去作者主页充电');
