@@ -23,6 +23,9 @@ assert(mx<1e-3,'成品轮廓误差 '+mx);
 for(let n=0;n<60;n++){const ps=Array.from({length:2+n%7},(_,i)=>{const a=n*.7+i*1.3,o=new T.Group();o.userData={poly:pieces[(n+i)%200],h:1.1,R:.6};o.position.set(Math.cos(a)*1.75,.3,Math.sin(a)*1.75);return o}),from=n*3,q=S.assign(ps,from);assert.equal(new Set(q).size,ps.length);
   const xs=d=>q.filter((_,i)=>S.slot(from+i).side===d).map(o=>o.position.x);assert(Math.max(...xs(-1))<=Math.min(...xs(1))+1e-9,'左右交叉');
   q.forEach((o,i)=>{const f=S.flight(o,S.slot(from+i),null);let m=9;for(let t=0;t<=1;t+=.02){f.update(t);m=Math.min(m,Math.hypot(f.object.position.x,f.object.position.z))}assert(m>1.2,'擦过墩子 '+m.toFixed(2)+' '+n);f.dispose()})}
+/* 灯笼立在两垛中间：任何垛高、任何倒法都不穿过它 */
+{const src=require('fs').readFileSync(__dirname+'/../js/scenery.js','utf8').match(/lamp=\{x:([-.\d]+),y:[-.\d]+,z:([-.\d]+)/),lx=+src[1],lz=+src[2];let m=9;for(let from=0;from<S.CAP+30;from+=3)for(let v=0;v<6;v++){const ps=Array.from({length:2+v},(_,i)=>{const a=v*1.1+i*.8+from,o=new T.Group();o.userData={poly:pieces[(from+i)%200],h:1.1,R:.6};o.position.set(Math.cos(a)*1.75,.3,Math.sin(a)*1.75);return o});
+  S.assign(ps,from).forEach((o,i)=>{const f=S.flight(o,S.near(S.slot(from+i),o),null);for(let t=0;t<=1;t+=.04){f.update(t);m=Math.min(m,Math.hypot(f.object.position.x-lx,f.object.position.z-lz))}f.dispose()})}console.log('离灯笼最近',m.toFixed(2));assert(m>.5,'穿过灯笼')}
 /* 一批：时长、次数、取消 */
 (async()=>{for(const stop of[0,250]){let tw=[],t=0,hit=0,end=null;const anim=(d,f,e,delay)=>new Promise(r=>tw.push({d:d*1000,f,t:-delay*1000,r})),scene=new T.Scene(),ps=pieces.slice(0,8).map(poly=>{const o=new T.Group();o.userData={poly,h:1,R:.6};return o}),b=S.run(ps,212,{scene,mats:null,anim,onLand:s=>{hit++}});b.done.then(x=>end=[x,t]);
   while(t<1300){t+=16;for(const o of tw.slice()){o.t+=16;if(o.t<0)continue;const q=Math.min(1,o.t/o.d);o.f(q);if(q>=1){tw.splice(tw.indexOf(o),1);o.r()}}if(stop&&t>=stop&&!end)b.cancel();await 0;await 0;await 0}

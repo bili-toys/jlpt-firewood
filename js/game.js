@@ -64,7 +64,7 @@ $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$(
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 // 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
 const veil=v=>$('veil').style.opacity=v;
-async function begin(){const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
+async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
 function title(){G=null;veil(0);gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;// 按下时就认准是哪根柴：新柴还在往下落时按住的，落地后松手不算
