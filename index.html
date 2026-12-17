@@ -8,6 +8,7 @@ html,body{height:100%;overflow:hidden;background:#5f7a3c;color:var(--ink);font:1
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #app{position:fixed;inset:0;overflow:clip}#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#cv:active{cursor:grabbing}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#veil{position:absolute;inset:0;background:#241b19;opacity:0;pointer-events:none}
 #hud{position:absolute;left:14px;right:14px;top:calc(var(--st) + 12px);display:flex;align-items:center;gap:8px;pointer-events:none;color:#fffaf0;z-index:2}#hud button{pointer-events:auto}
 #prog{display:flex;gap:4px;align-items:flex-end;height:26px;background:#33241a99;border-radius:10px;padding:6px 10px;box-sizing:content-box}#prog i{width:7px;height:18px;border-radius:2px;background:#fffaf033}#prog i.on{background:#f0c98c}#prog i.twice{background:#d98a5a}#prog i.now{background:#fffaf099}
 .gap{flex:1}.tool{width:44px;height:44px;border-radius:12px;background:#33241a99;display:flex;align-items:center;justify-content:center}
@@ -28,7 +29,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #fail{background:#33241a;color:#fffaf0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;z-index:9}#fail .big{max-width:200px}
 @media(max-height:640px){#end>div{max-height:84%;padding-top:26px}.acts button{min-height:64px}}
 @media(min-width:700px) and (orientation:landscape){#end{align-items:stretch;justify-content:flex-end;padding-right:124px}#end>div{max-height:none;justify-content:center;background:linear-gradient(90deg,#140f1400,#140f14e6 12%,#140f14e6 88%,#140f1400);padding-left:34px;padding-right:34px}}
-</style></head><body><div id="app"><canvas id="cv" tabindex="0" aria-label="木头。点哪里劈哪里；左右方向键转动，空格劈"></canvas>
+</style></head><body><div id="app"><canvas id="cv" tabindex="0" aria-label="木头。点哪里劈哪里；左右方向键转动，空格劈"></canvas><div id="veil"></div>
 <div id="hud"><div id="prog"></div><div class="gap"></div><button class="tool" id="snd" aria-label="声音"></button><button class="tool" id="home" aria-label="回标题"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 5l8 6.500M6.500 10v9h11v-9"/></svg></button></div>
 <div id="gloss" class="off" aria-hidden="true"></div><div id="say" aria-live="polite"></div><div id="bottom"><div id="hint" class="off"></div></div><div id="toast" role="status"></div>
 <div class="over" id="title"><div><h1>一柴一会</h1><div class="by" id="by"></div></div><div class="box"><button class="big" id="go" disabled>拿起斧头</button></div></div>

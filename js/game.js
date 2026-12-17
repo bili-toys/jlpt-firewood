@@ -36,7 +36,7 @@ function hint(s){$('hint').innerHTML=s||'';$('hint').className=s?'':'off'}
 function gloss(w){const g=$('gloss');if(w)g.innerHTML=(w[0]===w[1]?'':'<b lang="ja">'+esc(w[1])+'</b>')+'<span>'+esc(w[2])+'</span>';g.className=w?'':'off'}
 function prog(){$('prog').innerHTML=Array.from({length:G.size},(_,i)=>'<i class="'+(i<G.done.length?'on':i===G.done.length?'now':'')+'"></i>').join('');$('prog').setAttribute('aria-label','已劈 '+G.done.length+' / '+G.size)}
 // 先把旧柴收完，再上新柴：两个动作不重叠，才不会像劈完的柴又活过来
-async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;G.st='set';await wait(120);/* 下落时点的不算，免得连点时一落地就挨劈；落地后点的先记着，站稳了补上 */if(G!==run)return;G.st='log';
+async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;G.st='set';await wait(50);/* 下落时点的不算，免得连点时一落地就挨劈；落地后点的先记着，站稳了补上 */if(G!==run)return;G.st='log';
   hint(D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
@@ -62,16 +62,19 @@ let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author(
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
 $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《一柴一会》JLPT 单词小玩具').then(s=>s&&toast(s))
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
-async function begin(){const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
-function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
+// 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
+const veil=v=>$('veil').style.opacity=v;
+async function begin(){const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
+function title(){G=null;veil(0);gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
-let P=null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
-cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,ax:e.clientX,ay:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false,off:false};Yard.fling(0);if(G.st==='log')Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+let P=null;// 按下时就认准是哪根柴：新柴还在往下落时按住的，落地后松手不算
+const ready=()=>G&&(G.st==='log'||G.st==='set'),mine=()=>ready()||G&&G.st==='swing'?G.w:null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
+cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,ax:e.clientX,ay:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false,off:false,w:mine()};Yard.fling(0);if(ready())Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!P){if(e.pointerType==='mouse')Yard.aim(...(G&&G.st==='log'?[e.clientX,e.clientY]:[]));return}if(e.pointerId!==P.id||!G)return;const dx=Math.abs(e.clientX-P.x),dy=Math.abs(e.clientY-P.y);if(!P.mv&&dx>12&&dx>dy*1.3){P.mv=true;P.lx=e.clientX;P.lt=e.timeStamp;Yard.aim()}
   // 竖着滑走就是不想劈了；小幅挪动则让落斧线跟着手指，松手就劈在线上
-  if(!P.mv&&!P.off){if(dy>18){P.off=true;Yard.aim()}else if(G.st!=='log'||Yard.aim(e.clientX,e.clientY)){P.ax=e.clientX;P.ay=e.clientY}else Yard.aim(P.ax,P.ay)}
+  if(!P.mv&&!P.off&&P.w&&P.w===G.w){if(dy>18){P.off=true;Yard.aim()}else if(!ready()||Yard.aim(e.clientX,e.clientY)){P.ax=e.clientX;P.ay=e.clientY}else Yard.aim(P.ax,P.ay)}
   if(P.mv&&G.st==='log'){const a=(e.clientX-P.lx)*.009,dt=Math.max(4,e.timeStamp-P.lt)/1000;Yard.spin(a);P.v=P.v*.6+a/dt*.4;P.lx=e.clientX;P.lt=e.timeStamp}});
-const endP=e=>{if(!P||e.pointerId!==P.id)return;const p=P;P=null;Yard.aim();if(p.mv){if(can()&&e.timeStamp-p.lt<70)Yard.fling(p.v)}else if(e.type==='pointerup'&&!p.off)chop(p.ax,p.ay)};cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);cv.addEventListener('pointerleave',()=>{if(!P)Yard.aim()});
+const endP=e=>{if(!P||e.pointerId!==P.id)return;const p=P;P=null;Yard.aim();if(p.mv){if(can()&&e.timeStamp-p.lt<70)Yard.fling(p.v)}else if(e.type==='pointerup'&&!p.off&&G&&(G.st==='show'||p.w&&p.w===G.w))chop(p.ax,p.ay)};cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);cv.addEventListener('pointerleave',()=>{if(!P)Yard.aim()});
 addEventListener('woodland',e=>{if(G)SFX.fall(e.detail)});addEventListener('woodstack',()=>{if(G)SFX.knock()});
 $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=title;$('snd').onclick=()=>{D.snd=!D.snd;sndIcon();save();if(!D.snd)try{speechSynthesis.cancel()}catch(e){}};
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
