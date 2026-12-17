@@ -59,8 +59,8 @@ let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author(
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
 $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《一柴一会》JLPT 单词小玩具').then(s=>s&&toast(s))
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
-async function begin(){const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
-function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
+async function begin(){const fresh=G?G.done.length:0;/* 刚劈完的这一捆码到院子里 */const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.stock(D.total,fresh);Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
+function title(){G=null;gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.total);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
 cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false};Yard.fling(0);if(G.st==='log')Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -72,6 +72,6 @@ $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=titl
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
-sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED)}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
+sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.total)}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();
