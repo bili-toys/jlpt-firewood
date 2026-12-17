@@ -3,10 +3,10 @@
    注意：不在 B站 页面里时，官方脚本的一部分接口不报错、一直不返回，所以凡是要等结果的都限时。 */
 const Platform=(()=>{
 /* 发布前填：
-   mid    作者的 B站 UID，填了“关注”才能跳到作者主页（平台没有一键关注）；不填就显示文字指引
+   mid    作者的 B站 UID，“关注”会跳到这个主页（平台没有一键关注）；留空就只显示文字指引
    slug   发布时用的地址名，复制链接用
    charge 充电面板默认选中的档位，单位是分（600 = 6 元） */
-const SITE={mid:'',slug:'jlpt-firewood',charge:600};
+const SITE={mid:'7751104',slug:'jlpt-firewood',charge:600};
 let app=false,author=null,qr=null,asked=null;const toy=()=>window.toy;
 const ask=(f,ms=4000)=>Promise.race([new Promise(r=>r(f())).catch(()=>null),new Promise(r=>setTimeout(r,ms,null))]);
 // 提前问好能力、名片和二维码：跳转和充电必须在点击里立刻调用，不能等。每次打开页面只问一遍
