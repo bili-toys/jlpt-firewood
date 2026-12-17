@@ -36,11 +36,11 @@ function hint(s){$('hint').innerHTML=s||'';$('hint').className=s?'':'off'}
 function gloss(w){const g=$('gloss');if(w)g.innerHTML=(w[0]===w[1]?'':'<b lang="ja">'+esc(w[1])+'</b>')+'<span>'+esc(w[2])+'</span>';g.className=w?'':'off'}
 function prog(){$('prog').innerHTML=Array.from({length:G.size},(_,i)=>'<i class="'+(i<G.done.length?'on':i===G.done.length?'now':'')+'"></i>').join('');$('prog').setAttribute('aria-label','已劈 '+G.done.length+' / '+G.size)}
 // 先把旧柴收完，再上新柴：两个动作不重叠，才不会像劈完的柴又活过来
-async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;G.st='log';
+async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;await wait(120);/* 站稳了、看见字了才接斧；下落时点的不算，免得连点时一落地就挨劈 */if(G!==run)return;G.st='log';
   hint(D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
-async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'||G.st==='busy'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
+async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
   const o=await Yard.chop(x,y,({through,thick,last})=>{if(G!==run)return;G.chops++;if(!G.n++){G.at=performance.now();gloss(w)}D.chops++;speak(w);through?SFX.split(Math.min(1,thick/1.5),last):SFX.stuck(Math.min(1,thick/1.5));buzz(last?[34,24,14]:through?18+thick*8|0:[14,26,10])});
   if(G!==run)return;if(o.miss){SFX.miss();G.st='log';return}
   if(D.tips>=2||G.n>1)hint('');

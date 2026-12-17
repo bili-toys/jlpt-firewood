@@ -46,6 +46,10 @@ function pair(A,B){const us=[...A,...B].map(s=>s.u0).concat(1).sort((p,q)=>p-q).
 /* ---------- 飞行中的材质：贴图颜色渐渐变成成品颜色，在打光之前混合，所以白天夜里都接得上 ---------- */
 let flyMats=null;function blend(src){return flyMats||(flyMats=src.map(m=>{const c=m.clone();c.onBeforeCompile=s=>{s.vertexShader='attribute vec4 aTo;varying vec4 vTo;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n vTo=aTo;');s.fragmentShader='varying vec4 vTo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vTo.rgb,vTo.a);').replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,${ROUGH},vTo.a);`)};c.customProgramCacheKey=()=>'stow';return c}))}
 /* ---------- 一块的飞行 ---------- */
+/* 不从墩子上方飞过：那样看着像劈完的柴又聚回墩子上。路线往一侧鼓出去，离墩心至少 CLEAR，两侧里取绕得少的 */
+const CLEAR=1.3;function route(p0,s){const at=(p,w)=>[p0.x+(s.x-p0.x)*p+s.side*w*4*p*(1-p),p0.z+(s.z-p0.z)*p],need=Math.min(CLEAR,Math.hypot(p0.x,p0.z));for(let k=0;k<=60;k++){const w=(k+1>>1)*.1*(k%2?1:-1);let ok=true;for(let i=1;i<24&&ok;i++){const[x,z]=at(i/24,w);ok=Math.hypot(x,z)>=need-.02}if(ok)return w}return 0}
+// 左边的碎块去左垛，右边的去右垛：返回按槽位顺序排好的碎块
+function assign(pieces,from){const L=pieces.slice().sort((a,b)=>a.position.x-b.position.x),n=pieces.filter((_,i)=>slot(from+i).side<0).length,left=L.slice(0,n),right=L.slice(n);return pieces.map((_,i)=>slot(from+i).side<0?left.shift():right.pop())}
 const RX=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2);
 function flight(o,s,mats){const{poly,h,R}=o.userData,n0=poly.length,K=KIND[s.kind];
   // 碎块的截面换到成品的坐标里（长轴 y → z）：(x,z) → (x,-z)，并统一成逆时针
@@ -71,12 +75,13 @@ function flight(o,s,mats){const{poly,h,R}=o.userData,n0=poly.length,K=KIND[s.kin
     aP.needsUpdate=aN.needsUpdate=aT.needsUpdate=true}
   const root=new T.Group(),body=new T.Mesh(g,mats?blend(mats):material()),std=new T.Mesh(geometry(s.kind),material());body.frustumCulled=false;for(const x of[body,std])x.castShadow=x.receiveShadow=true;std.scale.z=s.len;std.visible=false;root.add(body,std);
   const p0=o.position.clone(),q0=o.quaternion.clone().multiply(RX).multiply(Q.setFromAxisAngle(ZZ,-turn)),q1=rest(s,new T.Quaternion());
-  function update(t){const p=S(t),ready=t>=READY;root.position.set(p0.x+(s.x-p0.x)*p,p0.y+(s.y-p0.y)*p+ARC*4*p*(1-p),p0.z+(s.z-p0.z)*p);root.quaternion.slerpQuaternions(q0,q1,S(t/.82));body.visible=!ready;std.visible=ready;if(!ready)shape(span(t,SHAPE),span(t,PAINT))}
+  const bow=route(p0,s);
+  function update(t){const p=S(t),ready=t>=READY;root.position.set(p0.x+(s.x-p0.x)*p+s.side*bow*4*p*(1-p),p0.y+(s.y-p0.y)*p+ARC*4*p*(1-p),p0.z+(s.z-p0.z)*p);root.quaternion.slerpQuaternions(q0,q1,S(t/.82));body.visible=!ready;std.visible=ready;if(!ready)shape(span(t,SHAPE),span(t,PAINT))}
   update(0);return{object:root,body,update,shape,dispose(){root.parent&&root.parent.remove(root);g.dispose()}}}
 /* ---------- 一批 ----------
    anim 的承诺在院子重置时永远不会完成，所以这里自己管完成和取消 */
-function run(pieces,from,{scene,mats,anim,onLand}){let live=true,end,left=pieces.length;const done=new Promise(r=>end=r),fs=pieces.map((o,i)=>{const f=flight(o,slot(from+i),mats);scene.add(f.object);return f});
+function run(pieces,from,{scene,mats,anim,onLand}){let live=true,end,left=pieces.length;const done=new Promise(r=>end=r),fs=assign(pieces,from).map((o,i)=>{const f=flight(o,slot(from+i),mats);scene.add(f.object);return f});
   if(!left)end(true);fs.forEach((f,i)=>anim(FLY,t=>{if(live)f.update(t)},'lin',FIRST+i*GAP).then(()=>{if(!live)return;f.dispose();onLand(slot(from+i),i);if(!--left){live=false;end(true)}}));
   return{done,cancel(){if(!live)return;live=false;fs.forEach(f=>f.dispose());end(false)}}}
-return{CAP,ROWS,X,Z,DZ,slot,place,geometry,material,flight,run,KIND}})();
+return{assign,CAP,ROWS,X,Z,DZ,slot,place,geometry,material,flight,run,KIND}})();
 if(typeof module!=='undefined')module.exports=Stow;
