@@ -21,36 +21,39 @@ const sndIcon=()=>{$('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.50
 /* ---------- 一捆 ---------- */
 let G=null;// {q 待劈, w 当前, st:'busy'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
+// 新手提示只用手势图标：点一下、左右拖
+const HAND={tap:'<svg viewBox="0 0 24 24" role="img" aria-label="点木头劈开"><path d="M9 11V5.500a1.800 1.800 0 0 1 3.600 0V11l4.600 1c1.500.400 2.300 1.500 2 3l-1 5.500H10.500L6 15.500c-1-1.400.500-2.800 1.800-1.900L9 14.500zM5.500 5.500a5.300 5.300 0 0 1 10.600 0"/></svg>',turn:'<svg viewBox="0 0 24 24" role="img" aria-label="左右拖动转方向"><path d="M3 12h18M7 7.500 2.500 12 7 16.500M17 7.500l4.500 4.500-4.500 4.500"/></svg>'};
 function hint(s){$('hint').innerHTML=s||'';$('hint').className=s?'':'off'}
 function prog(){$('prog').innerHTML=Array.from({length:G.size},(_,i)=>'<i class="'+(i<G.done.length?'on':i===G.done.length?'now':'')+'"></i>').join('');$('prog').setAttribute('aria-label','已劈 '+G.done.length+' / '+G.size)}
 async function next(){const run=G;G.st='busy';G.want=null;Yard.gather();if(!G.q.length)return finish();G.w=G.q.shift();const k=Rules.log(G.w[0].length);G.n=0;$('say').textContent='';setTimeout(()=>G===run&&SFX.land(k.r),340);await Yard.log(G.w[0],k);if(G!==run)return;G.st='log';
-  hint(D.tips<1?'点木头，点哪儿就劈哪儿':D.tips<2?'左右拖动，换个角度劈':D.tips<3?'柴有粗有细，粗的从边上下斧更省力':'');flush()}
+  hint(D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
 async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'||G.st==='busy'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
   const o=await Yard.chop(x,y,({through,thick})=>{if(G!==run)return;G.chops++;G.n++;D.chops++;speak(w);through?SFX.split(Math.min(1,thick/1.5)):SFX.stuck(Math.min(1,thick/1.5));buzz(through?22:[12,30,12])});
   if(G!==run)return;if(o.miss){SFX.miss();G.st='log';return}
-  if(!o.through)hint('太粗了，裂了道口子，再来一斧');else if(D.tips>=3||G.n>1)hint('');
+  if(D.tips>=2||G.n>1)hint('');
   if(o.left){G.st='log';flush();return}
   // 墩子空了：词和意思立在墩子上
   G.want=null;hint('');if(!D.seen[run.lv].includes(w[0]))D.seen[run.lv].push(w[0]);D.total++;D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await wait(140);if(G!==run)return;SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,2500);G.skip=()=>{if(performance.now()-from>900){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
 async function finish(){const run=G;G.st='end';Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);await wait(800);if(G!==run)return;Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
-  $('end').firstElementChild.innerHTML='<h2>这一捆，够烧一晚</h2><p>挥了 '+G.chops+' 斧，'+G.size+' 个词混了个眼熟 · 累计 '+D.total+' 根</p><div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><div class="two"><button class="link" id="back">回标题</button><button class="big" id="more">再劈一捆</button></div>';
-  $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;$('back').onclick=title;support();$('end').classList.remove('off')}
+  $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button>';
+  $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
 const ICON={share:'<path d="M14 5.500 20.500 11 14 16.500v-3.600c-5 0-8 1.600-10.500 5C4 12.500 7.500 9 14 8.900z"/>',follow:'<path d="M12 20S4 15.200 4 9.600A4.300 4.300 0 0 1 12 7.400a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20z"/>',charge:'<path d="M13.500 3 5.500 13.500H11L10 21l8.500-11H13z"/>'};
-function support(){const el=$('sup');if(!el)return;const a=Platform.author(),B=[['share','分享','送朋友一捆柴'],['follow','关注','下次还来劈柴'],['charge','充电','给作者添根柴']];
-  el.innerHTML='<div class="by">'+(a&&a.face?'<img alt="" referrerpolicy="no-referrer" src="'+esc(a.face)+'">':'')+'<span>'+(a&&a.name?'<b>'+esc(a.name)+'</b> 做的 JLPT 单词小玩具':'<b>JLPT 单词小玩具</b> · 劈得开心，就帮火添根柴')+'</span></div><div class="acts">'+B.map(([k,n,t])=>'<button data-k="'+k+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg><b>'+n+'</b><small>'+t+'</small></button>').join('')+'</div>';
+const by=()=>{const a=Platform.author();return(a&&a.face?'<img alt="" referrerpolicy="no-referrer" src="'+esc(a.face)+'">':'')+(a&&a.name?'<b>'+esc(a.name)+'</b>':'')+'<span>JLPT 单词小玩具</span>'};
+function support(){$('by').innerHTML=by();const el=$('sup');if(!el)return;const a=Platform.author(),B=[['share','分享'],['follow','关注']];if(!a||a.charge)B.push(['charge','充电']);
+  el.innerHTML='<div class="by">'+by()+'</div><div class="acts">'+B.map(([k,n])=>'<button data-k="'+k+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg><b>'+n+'</b></button>').join('')+'</div>';
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='share')return card();Platform[k]().then(s=>s&&toast(s))})}
 // 分享图：发图片或发链接
-let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author();pic=Poster.draw({words:G.done,chops:G.chops,photo:Yard.photo(),qr:Platform.qr(),author:a&&a.name});$('pic').src=pic.toDataURL('image/jpeg',.9);$('sendurl').textContent=Platform.inApp()?'发链接':'复制链接';$('sendpic').textContent=Platform.inApp()?'发图片':'保存图片';$('card').classList.remove('off')}
+let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author();pic=Poster.draw({words:G.done,photo:Yard.photo(),qr:Platform.qr(),author:a&&a.name});$('pic').src=pic.toDataURL('image/jpeg',.9);$('sendurl').textContent=Platform.inApp()?'发链接':'复制链接';$('sendpic').textContent=Platform.inApp()?'发图片':'保存图片';$('card').classList.remove('off')}
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
-$('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('我在《一柴一会》劈了 '+G.chops+' 斧，混熟了 '+G.size+' 个日语单词').then(s=>s&&toast(s))
+$('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《一柴一会》JLPT 单词小玩具').then(s=>s&&toast(s))
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 async function begin(){const b=Rules.bundle(WORDS[D.lv],D.seen[D.lv]);G={lv:D.lv,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');Yard.reset();Yard.dusk(0);prog();await Yard.pose('work',1.2);if(G===run)next()}
 function title(){G=null;P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off');lvs()}
-function lvs(){$('lvs').innerHTML=LV.map(l=>'<button data-l="'+l+'" class="'+(l===D.lv?'on':'')+'" aria-pressed="'+(l===D.lv)+'">'+l+'<small>'+(D.seen[l].length?'劈过 '+D.seen[l].length+' 个':'还没劈过')+'</small></button>').join('');[...$('lvs').children].forEach(b=>b.onclick=()=>{D.lv=b.dataset.l;save();lvs()})}
+function lvs(){$('lvs').innerHTML=LV.map(l=>'<button data-l="'+l+'" class="'+(l===D.lv?'on':'')+'" aria-pressed="'+(l===D.lv)+'">'+l+'</button>').join('');[...$('lvs').children].forEach(b=>b.onclick=()=>{D.lv=b.dataset.l;save();lvs()})}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
 cv.addEventListener('pointerdown',e=>{if(!G||P)return;P={id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,lt:e.timeStamp,v:0,mv:false};Yard.fling(0);if(G.st==='log')Yard.aim(e.clientX,e.clientY);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -61,7 +64,7 @@ addEventListener('woodland',e=>{if(G)SFX.fall(e.detail)});addEventListener('wood
 $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=title;$('snd').onclick=()=>{D.snd=!D.snd;sndIcon();save();if(!D.snd)try{speechSynthesis.cancel()}catch(e){}};
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
-const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了，重新加载就能继续。<br>劈过的词都已保存。'));
-sndIcon();lvs();$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED)}catch(e){console.error(e);fail('这台设备打不开三维画面（WebGL）。<br>请更新浏览器，或换一个再试。');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
+const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
+sndIcon();lvs();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED)}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();

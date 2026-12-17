@@ -18,13 +18,13 @@ const link=()=>qr&&qr.url||'https://www.bilibili.com/toy/'+SITE.slug+'/index.htm
 async function copy(s){try{await navigator.clipboard.writeText(s);return true}catch(e){const a=document.createElement('textarea');a.value=s;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
 /* 下面几个都返回要提示给玩家的话；空串表示系统界面已经接手 */
 async function shareLink(text){if(app)try{await toy().share({path:'index.html'});return''}catch(e){}
-  return await copy(text+' '+link())?'链接已复制，去粘给朋友吧':'没能复制，长按地址栏的链接发给朋友吧'}
+  return await copy(text+' '+link())?'链接已复制':'复制失败'}
 // 图片：App 里拉起分享面板，网页里下载
-async function sharePicture(canvas){const d=canvas.toDataURL('image/jpeg',.88);if(app)try{await toy().sharePicture({base64Data:d});return''}catch(e){return'图片没发出去，试试发链接'}
+async function sharePicture(canvas){const d=canvas.toDataURL('image/jpeg',.88);if(app)try{await toy().sharePicture({base64Data:d});return''}catch(e){return'图片发送失败'}
   const a=document.createElement('a');a.href=d;a.download='一柴一会.jpg';document.body.appendChild(a);a.click();a.remove();return'图片已保存'}
 const now=(f,tip)=>{const t=toy();if(!t)return Promise.resolve(tip);let p;try{p=f(t)}catch(e){return Promise.resolve(tip)}return Promise.race([Promise.resolve(p).then(()=>'',()=>tip),new Promise(r=>setTimeout(r,5000,tip))])};
-const follow=()=>SITE.mid?now(t=>t.navigate({type:'space',id:SITE.mid}),'点页面上的作者头像，就能关注'):Promise.resolve('点页面上的作者头像，就能关注');
-const charge=()=>author&&!author.charge?Promise.resolve('作者还没开通充电，点个关注也很暖'):now(t=>t.openChargePanel({minPrice:SITE.charge}),'充电面板没打开，去作者主页也能充电');
+const follow=()=>SITE.mid?now(t=>t.navigate({type:'space',id:SITE.mid}),'点作者头像关注'):Promise.resolve('点作者头像关注');
+const charge=()=>now(t=>t.openChargePanel({minPrice:SITE.charge}),'去作者主页充电');
 /* 安全区：App 里以容器给的为准，其他环境用浏览器自带的 */
 function inset(s){if(!s||!s.safeArea)return;for(const k of['top','bottom'])document.documentElement.style.setProperty('--s'+k[0],(+s.safeArea[k]||0)+'px')}
 if(toy()){try{toy().onContainerChange(inset)}catch(e){}/* 网页端没有容器，会直接抛错 */}
