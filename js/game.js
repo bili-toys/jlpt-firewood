@@ -24,6 +24,9 @@ const SFX={
  stuck(k){const v=1.15-k*.35;noise(.01,.7,3600*v);tone(128*v,58,.2,'sine',.65,0,true);ring(205*v,.2,.1);noise(.08,.5,460*v);for(let i=0;i<4;i++)noise(.026,.2,1300+Math.random()*900,.06+i*.045)},
  swing(){noise(.16,.16,900,0,1.2);noise(.08,.12,2100,.08,1.4)},land(k=.6){tone(170-k*60,62,.15,'sine',.3+k*.2,0,true);ring(240-k*70,.1,.1);noise(.07,.22,680-k*160)},fall(a){const v=1.35-Math.min(.6,a)*.7;ring(250*v,.14,.1);tone(120*v,62,.11,'sine',.22);noise(.06,.2,620*v);noise(.04,.1,900*v,.17)},
  knock(){ring(380+Math.random()*140,.12,.07);noise(.04,.16,1300)},miss(){noise(.05,.07,600)},board(){tone(392,392,.5,'sine',.05,0,true);tone(587,587,.7,'sine',.045,.09,true)},
+ // 锤西瓜：闷响 + 湿的爆开 + 汁水溅落的噼啪 + 几声滴答
+ smash(){tone(92,38,.32,'sine',.95);noise(.05,.9,1400,0,.6);noise(.32,.7,520,0,.5,true);for(let i=0;i<14;i++)noise(.02+Math.random()*.03,.28*(1-i/16),900+Math.random()*2600,.04+i*.022+Math.random()*.02,1.2);for(let i=0;i<6;i++){const at=.35+i*.13+Math.random()*.15,f=700+Math.random()*500;tone(f,f*.55,.07,'sine',.07,at,true)}},
+ thud(){tone(130,60,.2,'sine',.55,0,true);noise(.08,.3,420)},
  fire(){[294,370,440,587].forEach((f,i)=>tone(f,f,1.1,'sine',.06,i*.16,true));noise(.9,.22,500)},crackle(){noise(.02+Math.random()*.03,.1+Math.random()*.2,1800+Math.random()*2500)}};
 let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^ja([-_]|$)/i.test(v.lang))||null}catch(e){}};try{findV();speechSynthesis.addEventListener('voiceschanged',findV)}catch(e){}
 function speak(w,vol=1){if(!D.snd)return;try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
@@ -38,11 +41,11 @@ function hint(s){$('hint').innerHTML=s||'';$('hint').className=s?'':'off'}
 function gloss(w){const g=$('gloss');if(w)g.innerHTML=(w[0]===w[1]?'':'<b lang="ja">'+esc(w[1])+'</b>')+'<span>'+esc(w[2])+'</span>';g.className=w?'':'off'}
 function prog(){$('prog').innerHTML=Array.from({length:G.size},(_,i)=>'<i class="'+(i<G.done.length?'on':i===G.done.length?'now':'')+'"></i>').join('');$('prog').setAttribute('aria-label','已劈 '+G.done.length+' / '+G.size)}
 // 先把旧柴收完，再上新柴：两个动作不重叠，才不会像劈完的柴又活过来
-async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();const k=Rules.log(G.w[0].length,G.w.lv);G.n=0;$('say').textContent='';await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r));if(G!==run)return;G.st='set';await wait(50);/* 下落时点的不算，免得连点时一落地就挨劈；落地后点的先记着，站稳了补上 */if(G!==run)return;G.st='log';
-  hint(D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
+async function next(){const run=G,first=!G.done.length;G.st='tidy';G.want=null;await Yard.gather();if(G!==run)return;if(!G.q.length)return finish();if(!first){await wait(60);if(G!==run)return}G.st='busy';G.w=G.q.shift();G.n=0;$('say').textContent='';if(G.w.fruit)await Yard.melon(()=>G===run&&SFX.thud());else{const k=Rules.log(G.w[0].length,G.w.lv);await Yard.log(G.w[0],k,()=>G===run&&SFX.land(k.r))}if(G!==run)return;G.st='set';await wait(50);/* 下落时点的不算，免得连点时一落地就挨劈；落地后点的先记着，站稳了补上 */if(G!==run)return;G.st='log';
+  hint(G.w.fruit||D.tips<1?HAND.tap:D.tips<2?HAND.turn:'');flush()}
 // 动画还没完时点的那一下先记着，轮到了马上补上
 function flush(){const c=G&&G.want;if(c&&G.st==='log'){G.want=null;if(performance.now()-c.t<700)chop(c.x,c.y)}}
-async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'||G.st==='set'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;const run=G,w=G.w;G.st='swing';SFX.swing();
+async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();if(G.st==='swing'||G.st==='set'){G.want={x,y,t:performance.now()};return}if(G.st!=='log')return;if(G.w.fruit)return melon();const run=G,w=G.w;G.st='swing';SFX.swing();
   const o=await Yard.chop(x,y,({through,thick,last})=>{if(G!==run)return;G.chops++;if(!G.n++){G.at=performance.now();gloss(w)}D.chops++;speak(w);through?SFX.split(Math.min(1,thick/1.5),last):SFX.stuck(Math.min(1,thick/1.5));buzz(last?[34,24,14]:through?18+thick*8|0:[14,26,10])});
   if(G!==run)return;if(o.miss){SFX.miss();G.st='log';return}
   if(D.tips>=2||G.n>1)hint('');
@@ -50,6 +53,21 @@ async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();i
   // 墩子空了：词和意思立在墩子上
   G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]),D.rec[w.lv][w[0]]=[1,run.no];else{const r=D.rec[w.lv][w[0]];D.rec[w.lv][w[0]]=[(r?r[0]:1)+1,run.no]}D.run=run.no;D.total++;D.wk=[Rules.week(Date.now()),thisWeek()+1];D.stackCount=Math.min(Yard.CAP,D.stackCount+Yard.stats().fallen);D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await Yard.landed();if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,Math.max(1600,2900-(from-run.at)))/* 意思早就看见了，词板可以短一些；一两斧就劈完的词仍多停一会儿 */;G.skip=()=>{if(performance.now()-from>900){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
+/* 彩蛋：锤西瓜。不算进这一捆的十根，也不记进存档，只读一遍名字、立一块词板 */
+const MELON=Object.assign(['スイカ','スイカ','西瓜'],{fruit:true,lv:''}),EGG=3/* 每三捆有一次 */;
+async function melon(){const run=G,w=G.w;G.st='swing';SFX.swing();hint('');
+  await Yard.smash(()=>{if(G!==run)return;SFX.smash();speak(w);gloss(w);buzz([45,25,70]);splash()});if(G!==run)return;
+  G.want=null;G.st='show';const from=performance.now();await wait(900);if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[2];
+  await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,2000);G.skip=()=>{if(performance.now()-from>1100){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
+/* 汁溅到屏幕上：几滴挂在镜头上往下淌，慢慢淡掉 */
+let sp=null;function splash(){if(REDUCED)return;const c=$('splat'),r=c.getBoundingClientRect(),k=Math.min(2,devicePixelRatio||1);c.width=r.width*k;c.height=r.height*k;const d=c.getContext('2d'),W=c.width,H=c.height,u=Math.min(W,H),R=Math.random;
+  // 每滴是几个圆叠成的不规则一摊，周围甩出细点；半透明，像果汁不像油漆
+  const drops=Array.from({length:5+R()*4|0},()=>{const x=(R()<.5?R()*.3:1-R()*.3)*W,y=(R()*.7+.08)*H,s=u*(.01+R()*.022);return{x,y,s,v:u*(.015+R()*.04),blob:Array.from({length:4},()=>[(R()-.5)*s*1.1,(R()-.5)*s*1.1,s*(.55+R()*.45)]),bits:Array.from({length:6},()=>{const a=R()*6.28,l=s*(1.6+R()*2.4);return[Math.cos(a)*l,Math.sin(a)*l,s*(.08+R()*.16)]})}});
+  const t0=performance.now(),id=sp={};const draw=now=>{if(sp!==id)return;const a=(now-t0)/1000;d.clearRect(0,0,W,H);if(a>2.6){c.style.opacity=0;return}c.style.opacity=a<1.5?.92:.92*(1-(a-1.5)/1.1);
+    for(const o of drops){const dy=o.v*Math.max(0,a-.3)**1.3,y=o.y+dy;d.fillStyle='#c4163a66';d.beginPath();d.moveTo(o.x-o.s*.4,o.y);d.lineTo(o.x+o.s*.4,o.y);d.lineTo(o.x+o.s*.22,y);d.lineTo(o.x-o.s*.22,y);d.fill();/* 淌过的痕迹 */
+      d.fillStyle='#d01d44bb';for(const[bx,by,bs]of o.blob){d.beginPath();d.arc(o.x+bx,o.y+by,bs,0,7);d.fill()}
+      d.fillStyle='#d8264cdd';d.beginPath();d.arc(o.x,y,o.s*.5,0,7);d.fill();d.fillStyle='#ffd6de99';d.beginPath();d.arc(o.x-o.s*.22,y-o.s*.2,o.s*.14,0,7);d.fill();
+      d.fillStyle='#c8163a99';for(const[bx,by,bs]of o.bits){d.beginPath();d.arc(o.x+bx,o.y+by,bs,0,7);d.fill()}}requestAnimationFrame(draw)};c.style.opacity=.92;requestAnimationFrame(draw)}
 async function finish(){const run=G;G.st='end';if(D.onboard)Platform.submit(D.total,thisWeek());Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button>';
   $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
@@ -75,7 +93,7 @@ $('rank').onclick=e=>{const t=e.target.closest('[data-t]');if(t)return board(+t.
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 // 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
 const veil=v=>$('veil').style.opacity=v;
-async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
+async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);if((D.run+1)%EGG===0||/[?&]melon\b/.test(location.search))b.splice(3+Math.random()*5|0,0,MELON);G={no:D.run+1,q:b,size:b.filter(w=>!w.fruit).length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
 function title(){G=null;veil(0);gloss();P=null;shut();$('rank').classList.add('off');Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;// 按下时就认准是哪根柴：新柴还在往下落时按住的，落地后松手不算
