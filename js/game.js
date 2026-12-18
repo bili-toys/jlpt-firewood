@@ -56,19 +56,12 @@ async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();i
 /* 彩蛋：锤西瓜。不算进这一捆的十根，也不记进存档，只读一遍名字、立一块词板 */
 const MELON=Object.assign(['スイカ','スイカ','西瓜'],{fruit:true,lv:''}),EGG=3/* 每三捆有一次 */;
 async function melon(){const run=G,w=G.w;G.st='swing';SFX.swing();hint('');
-  await Yard.smash(()=>{if(G!==run)return;SFX.smash();speak(w);gloss(w);buzz([45,25,70]);splash()});if(G!==run)return;
+  await Yard.smash(()=>{if(G!==run)return;SFX.smash();speak(w);gloss(w);buzz([45,25,70]);SP&&SP.hit()});if(G!==run)return;
   G.want=null;G.st='show';const from=performance.now();await wait(900);if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[2];
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,2000);G.skip=()=>{if(performance.now()-from>1100){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
-/* 汁溅到屏幕上：几滴挂在镜头上往下淌，慢慢淡掉 */
-let sp=null;function splash(){if(REDUCED)return;const c=$('splat'),r=c.getBoundingClientRect(),k=Math.min(2,devicePixelRatio||1);c.width=r.width*k;c.height=r.height*k;const d=c.getContext('2d'),W=c.width,H=c.height,u=Math.min(W,H),R=Math.random;
-  // 每滴是几个圆叠成的不规则一摊，周围甩出细点；半透明，像果汁不像油漆
-  const drops=Array.from({length:5+R()*4|0},()=>{const x=(R()<.5?R()*.3:1-R()*.3)*W,y=(R()*.7+.08)*H,s=u*(.01+R()*.022);return{x,y,s,v:u*(.015+R()*.04),blob:Array.from({length:4},()=>[(R()-.5)*s*1.1,(R()-.5)*s*1.1,s*(.55+R()*.45)]),bits:Array.from({length:6},()=>{const a=R()*6.28,l=s*(1.6+R()*2.4);return[Math.cos(a)*l,Math.sin(a)*l,s*(.08+R()*.16)]})}});
-  const t0=performance.now(),id=sp={};const draw=now=>{if(sp!==id)return;const a=(now-t0)/1000;d.clearRect(0,0,W,H);if(a>2.6){c.style.opacity=0;return}c.style.opacity=a<1.5?.92:.92*(1-(a-1.5)/1.1);
-    for(const o of drops){const dy=o.v*Math.max(0,a-.3)**1.3,y=o.y+dy;d.fillStyle='#c4163a66';d.beginPath();d.moveTo(o.x-o.s*.4,o.y);d.lineTo(o.x+o.s*.4,o.y);d.lineTo(o.x+o.s*.22,y);d.lineTo(o.x-o.s*.22,y);d.fill();/* 淌过的痕迹 */
-      d.fillStyle='#d01d44bb';for(const[bx,by,bs]of o.blob){d.beginPath();d.arc(o.x+bx,o.y+by,bs,0,7);d.fill()}
-      d.fillStyle='#d8264cdd';d.beginPath();d.arc(o.x,y,o.s*.5,0,7);d.fill();d.fillStyle='#ffd6de99';d.beginPath();d.arc(o.x-o.s*.22,y-o.s*.2,o.s*.14,0,7);d.fill();
-      d.fillStyle='#c8163a99';for(const[bx,by,bs]of o.bits){d.beginPath();d.arc(o.x+bx,o.y+by,bs,0,7);d.fill()}}requestAnimationFrame(draw)};c.style.opacity=.92;requestAnimationFrame(draw)}
-async function finish(){const run=G;G.st='end';if(D.onboard)Platform.submit(D.total,thisWeek());Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
+// 屏幕上的西瓜汁见 splash.js；画布准备好以后才建
+let SP=null;
+async function finish(){const run=G;G.st='end';SP&&SP.clear();if(D.onboard)Platform.submit(D.total,thisWeek());Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button>';
   $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
@@ -93,8 +86,8 @@ $('rank').onclick=e=>{const t=e.target.closest('[data-t]');if(t)return board(+t.
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 // 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
 const veil=v=>$('veil').style.opacity=v;
-async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);if((D.run+1)%EGG===0||/[?&]melon\b/.test(location.search))b.splice(3+Math.random()*5|0,0,MELON);G={no:D.run+1,q:b,size:b.filter(w=>!w.fruit).length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
-function title(){G=null;veil(0);gloss();P=null;shut();$('rank').classList.add('off');Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
+async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';SP&&SP.clear();const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);if((D.run+1)%EGG===0||/[?&]melon\b/.test(location.search))b.splice(3+Math.random()*5|0,0,MELON);G={no:D.run+1,q:b,size:b.filter(w=>!w.fruit).length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
+function title(){SP&&SP.clear();G=null;veil(0);gloss();P=null;shut();$('rank').classList.add('off');Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;// 按下时就认准是哪根柴：新柴还在往下落时按住的，落地后松手不算
 const ready=()=>G&&(G.st==='log'||G.st==='set'),mine=()=>ready()||G&&G.st==='swing'?G.w:null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
@@ -109,6 +102,6 @@ $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=titl
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
-sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount)}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
+sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);try{SP=Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();
