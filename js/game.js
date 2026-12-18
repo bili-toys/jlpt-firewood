@@ -1,10 +1,12 @@
 (()=>{
 const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms)),KEY='firewood_v1',REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fresh=()=>({seen:{N5:[],N4:[],N3:[]},rec:{N5:{},N4:{},N3:{}},run:0,total:0,stackCount:null,chops:0,snd:true,tips:0});let D=fresh();
+const fresh=()=>({seen:{N5:[],N4:[],N3:[]},rec:{N5:{},N4:{},N3:{}},run:0,total:0,stackCount:null,chops:0,snd:true,tips:0,wk:[0,0],onboard:false});let D=fresh();
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){const f=fresh();D={...f,...o,seen:{...f.seen},rec:{...f.rec}};if(!(D.run>=0))D.run=0;if(!(D.total>=0))D.total=0;for(const l in f.rec){const r=o.rec&&o.rec[l];if(r&&typeof r==='object')for(const k in r)if(Array.isArray(r[k])&&r[k][0]>0&&r[k][1]>=0)D.rec[l][k]=r[k]}for(const l in f.seen)if(o.seen&&Array.isArray(o.seen[l]))D.seen[l]=o.seen[l]}}catch(e){}
 // 柴堆里有几块劈柴。旧存档没有这一项，按每根 5 块折算
 if(!Number.isInteger(D.stackCount)||D.stackCount<0)D.stackCount=D.total*5;D.stackCount=Math.min(Yard.CAP,D.stackCount);
+// 本周劈了几根：[北京时间第几周, 根数]
+if(!(Array.isArray(D.wk)&&D.wk[0]>=0&&D.wk[1]>=0))D.wk=[0,0];const thisWeek=()=>D.wk[0]===Rules.week(Date.now())?D.wk[1]:0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 /* ---------- 声音 ---------- */
 let AC=null,fireSnd=0;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
@@ -46,26 +48,35 @@ async function chop(x,y){if(!G)return;if(G.st==='show')return G.skip&&G.skip();i
   if(D.tips>=2||G.n>1)hint('');
   if(o.left){G.st='log';flush();return}
   // 墩子空了：词和意思立在墩子上
-  G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]),D.rec[w.lv][w[0]]=[1,run.no];else{const r=D.rec[w.lv][w[0]];D.rec[w.lv][w[0]]=[(r?r[0]:1)+1,run.no]}D.run=run.no;D.total++;D.stackCount=Math.min(Yard.CAP,D.stackCount+Yard.stats().fallen);D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await Yard.landed();if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
+  G.want=null;hint('');if(!D.seen[w.lv].includes(w[0]))D.seen[w.lv].push(w[0]),D.rec[w.lv][w[0]]=[1,run.no];else{const r=D.rec[w.lv][w[0]];D.rec[w.lv][w[0]]=[(r?r[0]:1)+1,run.no]}D.run=run.no;D.total++;D.wk=[Rules.week(Date.now()),thisWeek()+1];D.stackCount=Math.min(Yard.CAP,D.stackCount+Yard.stats().fallen);D.tips++;G.done.push(w);save();prog();Yard.dusk(G.done.length/G.size*.8);await Yard.landed();if(G!==run)return;gloss();SFX.board();$('say').textContent=w[0]+' '+w[1]+' '+w[2];G.st='show';const from=performance.now();
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,Math.max(1600,2900-(from-run.at)))/* 意思早就看见了，词板可以短一些；一两斧就劈完的词仍多停一会儿 */;G.skip=()=>{if(performance.now()-from>900){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
-async function finish(){const run=G;G.st='end';Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
+async function finish(){const run=G;G.st='end';if(D.onboard)Platform.submit(D.total,thisWeek());Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button>';
   $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
-const ICON={share:'<path d="M14 5.500 20.500 11 14 16.500v-3.600c-5 0-8 1.600-10.500 5C4 12.500 7.500 9 14 8.900z"/>',follow:'<path d="M12 20S4 15.200 4 9.600A4.300 4.300 0 0 1 12 7.400a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20z"/>',charge:'<path d="M13.500 3 5.500 13.500H11L10 21l8.500-11H13z"/>'};
+const ICON={share:'<path d="M14 5.500 20.500 11 14 16.500v-3.600c-5 0-8 1.600-10.500 5C4 12.500 7.500 9 14 8.900z"/>',follow:'<path d="M12 20S4 15.200 4 9.600A4.300 4.300 0 0 1 12 7.400a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20z"/>',charge:'<path d="M13.500 3 5.500 13.500H11L10 21l8.500-11H13z"/>',rank:'<path d="M4 20h16M6.500 20v-6h3.500v6M10 20V9h4v11M14 20v-8h3.500v8"/>'};
 const by=()=>{const a=Platform.author();return(a&&a.face?'<img alt="" referrerpolicy="no-referrer" src="'+esc(a.face)+'">':'')+(a&&a.name?'<b>'+esc(a.name)+'</b>':'')+'<span>JLPT 单词小玩具</span>'};
-function support(){$('by').innerHTML=by();const el=$('sup');if(!el)return;const a=Platform.author(),B=[['share','分享'],['follow','关注']];if(!a||a.charge)B.push(['charge','充电']);
+function support(){$('by').innerHTML=by();const el=$('sup');if(!el)return;const a=Platform.author(),B=[['share','分享'],['follow','关注']];if(!a||a.charge)B.push(['charge','充电']);if(Platform.ranks())B.push(['rank','排行']);
   el.innerHTML='<div class="by">'+by()+'</div><div class="acts">'+B.map(([k,n])=>'<button data-k="'+k+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg><b>'+n+'</b></button>').join('')+'</div>';
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='share')return card();Platform[k]().then(s=>s&&toast(s))})}
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='share')return card();if(k==='rank')return board();Platform[k]().then(s=>s&&toast(s))})}
 // 分享图：发图片或发链接
 let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author();pic=Poster.draw({words:G.done,photo:Yard.photo(),qr:Platform.qr(),author:a&&a.name});$('pic').src=pic.toDataURL('image/jpeg',.9);$('sendurl').textContent=Platform.inApp()?'发链接':'复制链接';$('sendpic').textContent=Platform.inApp()?'发图片':'保存图片';$('card').classList.remove('off')}
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
 $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《我在B站劈柴》JLPT 单词小玩具').then(s=>s&&toast(s))
+/* 排行榜：本周 / 累计。第一次点时才上报（平台会弹资料确认），之后每捆劈完自动报 */
+let tab=2;async function board(t){if(t)tab=t;const box=$('rank');box.classList.remove('off');const list=box.querySelector('.rl');
+  box.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',+b.dataset.t===tab));list.innerHTML='<p class="rm">…</p>';
+  if(!D.onboard&&G&&G.st==='end'&&await Platform.submit(D.total,thisWeek())){D.onboard=true;save()}
+  const now=tab,r=await Platform.rank(now,now===2?'week':'all');if(now!==tab)return;
+  if(!r){list.innerHTML='<p class="rm">榜单暂时打不开</p>';box.querySelector('.me').innerHTML='';return}
+  list.innerHTML=r.list.length?r.list.map(x=>'<div class="rr'+(x.rank<4?' top':'')+'"><i>'+(+x.rank||'')+'</i>'+(/^(https?:)?\/\//.test(x.avatar||'')?'<img alt="" referrerpolicy="no-referrer" src="'+esc(x.avatar)+'">':'<span class="av"></span>')+'<b>'+esc(x.nickname||'')+'</b><em>'+(+x.score|0)+' 根</em></div>').join(''):'<p class="rm">还没有人上榜</p>';
+  const mine=now===2?thisWeek():D.total;box.querySelector('.me').innerHTML=(r.me?'第 '+r.me.rank+' 名':D.onboard?'未上榜':'登录后上榜')+'<b>'+mine+' 根</b>'+(r.total?'<small>'+r.total+' 人在劈</small>':'')}
+$('rank').onclick=e=>{const t=e.target.closest('[data-t]');if(t)return board(+t.dataset.t);if(e.target===$('rank')||e.target.closest('#rshut'))$('rank').classList.add('off')};
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 // 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
 const veil=v=>$('veil').style.opacity=v;
 async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);G={no:D.run+1,q:b,size:b.length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
-function title(){G=null;veil(0);gloss();P=null;shut();Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
+function title(){G=null;veil(0);gloss();P=null;shut();$('rank').classList.add('off');Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;// 按下时就认准是哪根柴：新柴还在往下落时按住的，落地后松手不算
 const ready=()=>G&&(G.st==='log'||G.st==='set'),mine=()=>ready()||G&&G.st==='swing'?G.w:null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');

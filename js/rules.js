@@ -16,5 +16,7 @@ function log(len,lv,rnd=Math.random){const[a,b]=THICK[lv];return{r:Math.min(.8,M
 const BITE=1.28,through=(len,cracked)=>cracked||len<=BITE;
 // 劈到多小算“劈好了”，会从墩子上掉下去
 const small=(area,whole)=>area<Math.max(.44,whole*.285);
-return{SIZE,bundle,log,through,small,BITE}})();
+// 北京时间的第几周（周一零点换周），排行榜“本周”用。1970-01-01 是周四，+3 天让周一成为分界
+const week=ms=>Math.floor((Math.floor((ms+8*3600e3)/864e5)+3)/7);
+return{SIZE,bundle,log,through,small,BITE,week}})();
 if(typeof module!=='undefined')module.exports=Rules;

@@ -28,13 +28,15 @@
 | `js/fx.js` | 劈中的特效：木屑、扬尘、弧光，全部循环使用 |
 | `js/stow.js` | 入垛：第 k 块放哪儿、长什么样，碎块在飞行途中变成成品劈柴 |
 | `js/yard.js` | three.js 院子：瞄准、斧头、镜头、倒下、码柴、词板、篝火 |
-| `js/platform.js` | 平台桥：分享、关注、充电、作者名片、安全区 |
+| `js/platform.js` | 平台桥：分享、关注、充电、排行榜、作者名片、安全区 |
 | `js/poster.js` | 分享图 |
 | `js/game.js` | 流程、界面、声音、存档 |
 | `js/words.js` | N5/N4/N3 词库，与同系列相同 |
 | `js/three.min.js` | three.js 0.187.0（MIT），按 `tools/three-entry.js` 精简 |
 
-存档：`localStorage` 的 `firewood_v1`。`rec` 记每个词见过几次、上次在第几捆，`run` 是捆数，`stackCount` 是柴垛块数（没有就按每根 5 块折算）；旧存档没有这些项也能接着用。测试：`node test/rules.test.js && node test/wood.test.js && node test/stow.test.js`。
+存档：`localStorage` 的 `firewood_v1`。`rec` 记每个词见过几次、上次在第几捆，`run` 是捆数，`stackCount` 是柴垛块数（没有就按每根 5 块折算）；`wk` 是本周劈了几根（[北京时间第几周, 根数]），`onboard` 表示玩家已同意上榜；旧存档没有这些项也能接着用。
+
+排行榜：榜 1 累计劈了多少根（总榜），榜 2 本周劈了多少根（周榜）。第一次在结尾点“排行”时才上报（平台会弹资料确认），之后每捆劈完自动报。不在 B站 里时不显示“排行”。成绩来自本地存档，改存档就能刷榜，平台只能撤销本人成绩。测试：`node test/rules.test.js && node test/wood.test.js && node test/stow.test.js`。
 
 重新构建 three：`esbuild tools/three-entry.js --bundle --minify --format=iife --global-name=THREE --target=es2019 --legal-comments=inline --outfile=js/three.min.js`
 
