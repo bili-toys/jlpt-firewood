@@ -68,14 +68,14 @@ async function finish(){const run=G;G.st='end';SP&&SP.clear();if(D.onboard)Platf
   $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
 const ICON={share:'<path d="M14 5.500 20.500 11 14 16.500v-3.600c-5 0-8 1.600-10.500 5C4 12.500 7.500 9 14 8.900z"/>',follow:'<path d="M12 20S4 15.200 4 9.600A4.300 4.300 0 0 1 12 7.400a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20z"/>',charge:'<path d="M13.500 3 5.500 13.500H11L10 21l8.500-11H13z"/>',rank:'<path d="M4 20h16M6.500 20v-6h3.500v6M10 20V9h4v11M14 20v-8h3.500v8"/>'};
-const by=()=>{const a=Platform.author();return(a&&a.face?'<img alt="" referrerpolicy="no-referrer" src="'+esc(a.face)+'">':'')+(a&&a.name?'<b>'+esc(a.name)+'</b>':'')+'<span>JLPT 单词小玩具</span>'};
+const by=()=>{const a=Platform.author();return'<img alt="" referrerpolicy="no-referrer" src="'+esc(a&&a.face?a.face:'avatar.jpg')+'"><b>'+esc(a&&a.name?a.name:'日常生活tv')+'</b><span>Enjoy JLPT</span>'};
 function support(){$('by').innerHTML=by();const el=$('sup');if(!el)return;const a=Platform.author(),B=[['share','分享'],['follow','关注']];if(!a||a.charge)B.push(['charge','充电']);if(Platform.ranks())B.push(['rank','排行']);
   el.innerHTML='<div class="by">'+by()+'</div><div class="acts">'+B.map(([k,n])=>'<button data-k="'+k+'"><svg viewBox="0 0 24 24">'+ICON[k]+'</svg><b>'+n+'</b></button>').join('')+'</div>';
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='share')return card();if(k==='rank')return board();Platform[k]().then(s=>s&&toast(s))})}
 // 分享图：发图片或发链接
-let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author();pic=Poster.draw({words:G.done,photo:Yard.photo(),qr:Platform.qr(),author:a&&a.name});$('pic').src=pic.toDataURL('image/jpeg',.9);$('sendurl').textContent=Platform.inApp()?'发链接':'复制链接';$('sendpic').textContent=Platform.inApp()?'发图片':'保存图片';$('card').classList.remove('off')}
+let pic=null,faceImg=null;{const i=new Image();i.onload=()=>faceImg=i;i.src='avatar.jpg'}function card(){if(!G||G.st!=='end')return;const a=Platform.author();pic=Poster.draw({words:G.done,photo:Yard.photo(),qr:Platform.qr(),author:a&&a.name,face:faceImg});$('pic').src=pic.toDataURL('image/jpeg',.9);$('sendurl').textContent=Platform.inApp()?'发链接':'复制链接';$('sendpic').textContent=Platform.inApp()?'发图片':'保存图片';$('card').classList.remove('off')}
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
-$('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《我在B站劈柴》JLPT 单词小玩具').then(s=>s&&toast(s))
+$('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《我在B站劈柴》Enjoy JLPT').then(s=>s&&toast(s))
 /* 排行榜：本周 / 累计。第一次点时才上报（平台会弹资料确认），之后每捆劈完自动报 */
 const CROWN='<svg class="cr" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 13 1 3l6 4.500L12 0l5 7.500L23 3l-1 10z"/></svg>';let tab=2;async function board(t){if(t)tab=t;const box=$('rank');box.classList.remove('off');const list=box.querySelector('.rl');
   box.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',+b.dataset.t===tab));list.innerHTML='<p class="rm">…</p>';
@@ -104,6 +104,6 @@ $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=titl
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
-sndIcon();support();Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))});$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);try{SP=Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
+sndIcon();support();Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))});$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);try{SP=Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}}catch(e){console.error(e);$('loading').classList.add('off');fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false;$('loading').classList.add('off')},30));
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();
