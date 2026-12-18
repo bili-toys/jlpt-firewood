@@ -7,6 +7,8 @@ try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object'){con
 if(!Number.isInteger(D.stackCount)||D.stackCount<0)D.stackCount=D.total*5;D.stackCount=Math.min(Yard.CAP,D.stackCount);
 // 本周劈了几根：[北京时间第几周, 根数]
 if(!(Array.isArray(D.wk)&&D.wk[0]>=0&&D.wk[1]>=0))D.wk=[0,0];const thisWeek=()=>D.wk[0]===Rules.week(Date.now())?D.wk[1]:0;
+// 本地计数不能小于 B站 上的成绩，否则报上去的数比平台已有的小，榜上就一直不涨
+function catchUp(all,wk){let ch=false;if(all!=null&&all>D.total){D.total=all;ch=true}if(wk!=null&&wk>thisWeek()){D.wk=[Rules.week(Date.now()),wk];ch=true}if(ch)save();return ch}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 /* ---------- 声音 ---------- */
 let AC=null,fireSnd=0;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
@@ -77,8 +79,8 @@ $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$(
 /* 排行榜：本周 / 累计。第一次点时才上报（平台会弹资料确认），之后每捆劈完自动报 */
 const CROWN='<svg class="cr" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 13 1 3l6 4.500L12 0l5 7.500L23 3l-1 10z"/></svg>';let tab=2;async function board(t){if(t)tab=t;const box=$('rank');box.classList.remove('off');const list=box.querySelector('.rl');
   box.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',+b.dataset.t===tab));list.innerHTML='<p class="rm">…</p>';
-  if(!D.onboard&&G&&G.st==='end'&&await Platform.submit(D.total,thisWeek())){D.onboard=true;save()}
-  const now=tab,r=await Platform.rank(now,now===2?'week':'all');if(now!==tab)return;
+  if(!D.onboard&&G&&G.st==='end'){const[a,w]=await Platform.mine();catchUp(a,w);if(await Platform.submit(D.total,thisWeek())){D.onboard=true;save()}}
+  const now=tab,r=await Platform.rank(now,now===2?'week':'all');if(now!==tab)return;if(r&&r.me)catchUp(now===1?r.me.score:null,now===2?r.me.score:null);
   if(!r){list.innerHTML='<p class="rm">榜单暂时打不开</p>';box.querySelector('.me').innerHTML='';return}
   list.innerHTML=r.list.length?r.list.map(x=>'<div class="rr'+(x.rank<4?' top r'+x.rank:'')+'"><i>'+(+x.rank||'')+'</i><span class="fa">'+(x.rank<4?CROWN:'')+(/^(https?:)?\/\//.test(x.avatar||'')?'<img alt="" referrerpolicy="no-referrer" src="'+esc(x.avatar)+'">':'<span class="av"></span>')+'</span>'+'<b>'+esc(x.nickname||'')+'</b><em>'+(+x.score|0)+' 根</em></div>').join(''):'<p class="rm">还没有人上榜</p>';
   const mine=now===2?thisWeek():D.total;box.querySelector('.me').innerHTML=(r.me?'第 '+r.me.rank+' 名':D.onboard?'未上榜':'登录后上榜')+'<b>'+mine+' 根</b>'+(r.total?'<small>'+r.total+' 人在劈</small>':'')}
@@ -102,6 +104,6 @@ $('go').onclick=()=>{audio();speak(['','あ'],0);begin()};$('home').onclick=titl
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
-sndIcon();support();Platform.prepare().then(support);$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);try{SP=Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
+sndIcon();support();Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))});$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);try{SP=Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}}catch(e){console.error(e);fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false},30));
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();

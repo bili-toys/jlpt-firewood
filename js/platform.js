@@ -32,7 +32,9 @@ async function submit(total,week){const t=toy();if(!t||!rk)return false;const a=
 async function rank(board,period){const t=toy();if(!t||!rk)return null;let r=await ask(()=>t.getRankInfo({board,period,limit:100}),6000);
   if(!r){const l=await ask(()=>t.getRankList({board,period,limit:100}),6000);r=Array.isArray(l)&&{list:l}}/* 旧客户端没有 getRankInfo */
   if(!r)return null;const me=await ask(()=>t.getMyRank({board,period}),6000);return{total:r.total,list:Array.isArray(r.list)?r.list:[],me:me&&me.ranked?me:null}}
+// 我在 B站 上的成绩（累计、本周）；拿不到的是 null。换手机、换页面玩过时，平台上的会比本地的大
+async function mine(){const t=toy();if(!t||!rk)return[null,null];const q=(board,period)=>ask(()=>t.getMyRank({board,period}),6000).then(m=>m&&m.ranked?+m.score||0:null);return Promise.all([q(1,'all'),q(2,'week')])}
 /* 安全区：App 里以容器给的为准，其他环境用浏览器自带的 */
 function inset(s){if(!s||!s.safeArea)return;for(const k of['top','bottom'])document.documentElement.style.setProperty('--s'+k[0],(+s.safeArea[k]||0)+'px')}
 if(toy()){try{toy().onContainerChange(inset)}catch(e){}/* 网页端没有容器，会直接抛错 */}
-return{prepare,submit,rank,ranks:()=>rk,shareLink,sharePicture,follow,charge,author:()=>author,qr:()=>qr&&qr.img,inApp:()=>app,SITE}})();
+return{prepare,submit,rank,mine,ranks:()=>rk,shareLink,sharePicture,follow,charge,author:()=>author,qr:()=>qr&&qr.img,inApp:()=>app,SITE}})();
