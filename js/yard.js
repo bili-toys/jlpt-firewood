@@ -75,7 +75,7 @@ async function chop(px,py,onHit){const t=target(px,py);line.visible=false;if(!t)
   {const n=lift.n;anim(.045,q=>{if(n===lift.n-1)axe.rotation.x=-.03-.13*q},'out').then(()=>{if(n===lift.n-1){lift.a=axe.rotation.x}})}lift(.065);return{through,left:stand.length,fell,thick}}
 /* 彩蛋：锤西瓜。墩子上只有一个瓜，点哪儿都锤正中 */
 async function melon(onLand){stand=[];vel=0;cur={r:.6,h:fruit.H,whole:1,ink:null};await fruit.drop(anim,()=>{onLand&&onLand();punch(.9,0);fx.dust(0,TOP+.06,0,5,.6,1.3)})}
-async function smash(onHit){if(!fruit.on())return{miss:true};line.visible=false;vel=0;lift.n++;await swing({x:0,z0:0,z1:0},true);onHit&&onHit();stop=.085;punch(3.6,.22);fruit.burst(0,0);fx.dust(0,TOP+.1,.3,4,.7,1.6);still||scene.wave(1);fx.tick(.04,C,true);
+async function smash(onHit){if(!fruit.on())return{miss:true};line.visible=false;vel=0;lift.n++;await swing({x:0,z0:0,z1:0},true);onHit&&onHit();await fruit.squish(anim);stop=.085;punch(3.6,.22);fruit.burst(0,0);fx.dust(0,TOP+.1,.3,4,.7,1.6);still||scene.wave(1);fx.tick(.04,C,true);
   {const n=lift.n;anim(.05,q=>{if(n===lift.n-1)axe.position.y-=.004},'out')}lift(.12);return{left:0}}
 // 只拿掉这一块的网格，烙字材质留给劈出来的两块
 function free1(g){S.remove(g);g.traverse(m=>m.geometry&&m.geometry.dispose())}

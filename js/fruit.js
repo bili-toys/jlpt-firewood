@@ -62,16 +62,18 @@ function build(S,TOP){
   function shell(){const b=builder(),J=36,K=6,Rb=R*1.05,notch=Array.from({length:4},()=>[rr(0,6.28),rr(.18,.4),rr(.1,.22)]),wob=[rr(0,6),rr(0,6)];
     const rimPh=th=>{let p=Math.PI*.56+.05*Math.sin(th*3+wob[0])+.03*Math.sin(th*7+wob[1]);for(const[c,w,d]of notch){const e=Math.atan2(Math.sin(th-c),Math.cos(th-c));if(Math.abs(e)<w)p+=d*(1-Math.abs(e)/w)}return p},rad=th=>Rb*(1+.06*Math.sin(th*2+wob[1])+.03*Math.sin(th*5));
     const O=[],I=[],F=[];for(let j=0;j<=J;j++){const th=j/J*6.283,pr=rimPh(th),r=rad(th);O[j]=[];for(let k=0;k<=K;k++){const ph=Math.PI-(Math.PI-pr)*k/K;O[j][k]={v:sph(th,ph,r),uv:[j/J,ph/3.1416]}}
-      const rim=O[j][K].v;I[j]=rim.clone().multiplyScalar(.9);I[j].y-=.02;F[j]=I[j].clone();F[j].y-=.03}
-    const C0=new T.Vector3(0,-Rb*.55,0),M=4,FL=[];for(let j=0;j<=J;j++){FL[j]=[];for(let m=0;m<=M;m++){const q=m/M,v=C0.clone().lerp(F[j],q);v.y+=(1-q*q)*rr(-.035,.035)-(1-q)*rr(0,.04);FL[j][m]=v}}for(let m=0;m<=M;m++)FL[J][m]=FL[0][m];/* 首尾接上，不留缝 */
+      const rim=O[j][K].v;I[j]=rim.clone().multiplyScalar(.95);I[j].y-=.015;F[j]=I[j].clone();F[j].y-=.03}
+    const UPN=new T.Vector3(0,1,0),C0=new T.Vector3(0,-Rb*.55,0),M=4,FL=[];for(let j=0;j<=J;j++){FL[j]=[];for(let m=0;m<=M;m++){const q=m/M,v=C0.clone().lerp(F[j],q);v.y+=(1-q*q)*rr(-.035,.035)-(1-q)*rr(0,.04);FL[j][m]=v}}for(let m=0;m<=M;m++)FL[J][m]=FL[0][m];/* 首尾接上，不留缝 */
     for(let j=0;j<J;j++){for(let k=0;k<K;k++){const a=O[j][k],c=O[j+1][k],d=O[j+1][k+1],e=O[j][k+1];b.quad(0,a.v,e.v,d.v,c.v,null,[a.uv,e.uv,d.uv,c.uv],[a.v,e.v,d.v,c.v].map(v=>v.clone().normalize()))}
-      b.quad(1,O[j][K].v,O[j+1][K].v,I[j+1],I[j],'#ece6c2');b.quad(1,I[j],I[j+1],F[j+1],F[j],'#f2a2a8')/* 白皮往里渐红 */;
-      for(let m=0;m<M;m++)b.quad(1,FL[j][m],FL[j+1][m],FL[j+1][m+1],FL[j][m+1],'#cc1b37')}
+      b.quad(1,O[j][K].v,O[j+1][K].v,I[j+1],I[j],'#dfe3b0');b.quad(1,I[j],I[j+1],F[j+1],F[j],'#ef8f98')/* 白皮往里渐红 */;
+      for(let m=0;m<M;m++)b.quad(1,FL[j][m],FL[j+1][m],FL[j+1][m+1],FL[j][m+1],'#cc1b37',null,[UPN,UPN,UPN,UPN])/* 瓤面统一朝上打光，不出扇形折面 */}
     const g=b.done();const o=new T.Mesh(g,[rind,chunkM]);o.castShadow=o.receiveShadow=true;const grp=new T.Group();grp.add(o);
     // 黑籽：贴在碎瓤上
     const sd=new T.MeshStandardMaterial({color:'#1d0d0a',roughness:.3});for(let i=0;i<9;i++){const j=Math.random()*J|0,m=1+Math.random()*(M-1)|0,v=FL[j][m],e=new T.Mesh(new T.SphereGeometry(.018,6,4),sd);e.scale.set(1,.45,.6);e.position.copy(v);e.position.y+=.008;e.rotation.y=rr(0,6);grp.add(e)}
     for(let i=0;i<6;i++){const j=Math.random()*J|0,m=1+Math.random()*(M-1)|0,v=FL[j][m],sz=rr(.05,.1),q=new T.Mesh(new T.SphereGeometry(sz,8,6),pulpM);q.scale.set(rr(1,1.5),.4,rr(.8,1.2));q.position.copy(v);q.rotation.y=rr(0,6);grp.add(q)}/* 几坨压烂的瓤 */
     return grp}
+  // 斧背碰到瓜：先压扁一下再炸
+  const squish=anim=>whole?anim(.05,q=>{whole.scale.set(SY*(1+q*.22),1.12*(1+q*.12),SY*(1-q*.38));whole.position.y=TOP+R*SY*(1-q*.38)},'in2'):Promise.resolve();
   // 锤中：x,z 是斧背落点
   function burst(x=0,z=0){if(!whole)return;const y=TOP+R*SY;free(whole);whole=null;live=true;
     // 墩子上剩一个压扁的瓜皮碗，里面是红瓤
@@ -99,9 +101,9 @@ function build(S,TOP){
   async function clear(anim){const cs=chunks.filter(c=>Math.hypot(c.m.position.x,c.m.position.z)<RIM+.1),b=bowl,w=whole;if(!cs.length&&!b&&!w)return;chunks=chunks.filter(c=>!cs.includes(c));bowl=whole=null;
     await anim(.3,q=>{for(const c of cs)c.m.scale.setScalar(Math.max(.01,1-q));if(b)b.scale.set(1.08*(1-q)+.01,.5*(1-q)+.01,1.15*(1-q)+.01);if(w)w.scale.setScalar(Math.max(.01,1-q))},'in');for(const c of cs)free(c.m);if(b)free(b);if(w)free(w)}
   // 残迹老化：汁迹先留着再淡掉；草地上的瓜块留 6～9 秒，最后 1.2 秒缩没
-  function aging(dt){age+=dt;for(const k in ST){const o=ST[k];o.m.opacity=o.op*(age<o.keep?1:Math.max(0,1-(age-o.keep)/(o.gone-o.keep)))}
+  function aging(dt){age+=dt;for(const k in ST){const o=ST[k];o.m.opacity=o.op*(age<o.keep?1:Math.max(0,1-(age-o.keep)/(o.gone-o.keep)));o.m.roughness=Math.min(.75,.12+age*.09)/* 刚溅上湿亮，慢慢变干发哑 */}
     for(const c of chunks.slice()){if(!c.end)c.end=rr(6,9);const left=c.end-age;if(left<1.2)c.m.scale.setScalar(Math.max(.01,left/1.2));if(left<=0){free(c.m);chunks.splice(chunks.indexOf(c),1)}}
     if(age>=20)hideAll()}
-  return{drop,burst,tick,clear,reset,H,on:()=>!!whole}}
+  return{drop,burst,squish,tick,clear,reset,H,on:()=>!!whole}}
 return{build}})();
 if(typeof module!=='undefined')module.exports=Fruit;
