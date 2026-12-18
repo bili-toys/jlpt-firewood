@@ -29,8 +29,8 @@ const charge=()=>now(t=>t.openChargePanel({minPrice:SITE.charge}),'去作者主�
 /* 排行榜：榜 1 累计劈了多少根（总榜），榜 2 本周劈了多少根（周榜）。平台只留最高分，两个数都只增不减（换周时榜 2 由平台按周清零）。
    第一次上报会弹平台的资料确认，所以第一次只在玩家点“排行”时报；没登录、拒绝都只是上不了榜，榜照样能看 */
 async function submit(total,week){const t=toy();if(!t||!rk)return false;const a=await ask(()=>t.submitScore({board:1,score:total}),8000);if(!a)return false;await ask(()=>t.submitScore({board:2,score:week}),8000);return true}
-async function rank(board,period){const t=toy();if(!t||!rk)return null;let r=await ask(()=>t.getRankInfo({board,period,limit:50}),6000);
-  if(!r){const l=await ask(()=>t.getRankList({board,period,limit:50}),6000);r=Array.isArray(l)&&{list:l}}/* 旧客户端没有 getRankInfo */
+async function rank(board,period){const t=toy();if(!t||!rk)return null;let r=await ask(()=>t.getRankInfo({board,period,limit:100}),6000);
+  if(!r){const l=await ask(()=>t.getRankList({board,period,limit:100}),6000);r=Array.isArray(l)&&{list:l}}/* 旧客户端没有 getRankInfo */
   if(!r)return null;const me=await ask(()=>t.getMyRank({board,period}),6000);return{total:r.total,list:Array.isArray(r.list)?r.list:[],me:me&&me.ranked?me:null}}
 /* 安全区：App 里以容器给的为准，其他环境用浏览器自带的 */
 function inset(s){if(!s||!s.safeArea)return;for(const k of['top','bottom'])document.documentElement.style.setProperty('--s'+k[0],(+s.safeArea[k]||0)+'px')}

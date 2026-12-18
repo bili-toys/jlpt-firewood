@@ -64,12 +64,12 @@ let pic=null;function card(){if(!G||G.st!=='end')return;const a=Platform.author(
 const shut=()=>$('card').classList.add('off');$('shut').onclick=shut;$('card').onclick=e=>{if(e.target===$('card'))shut()};
 $('sendpic').onclick=()=>pic&&Platform.sharePicture(pic).then(s=>s&&toast(s));$('sendurl').onclick=()=>G&&Platform.shareLink('《我在B站劈柴》JLPT 单词小玩具').then(s=>s&&toast(s))
 /* 排行榜：本周 / 累计。第一次点时才上报（平台会弹资料确认），之后每捆劈完自动报 */
-let tab=2;async function board(t){if(t)tab=t;const box=$('rank');box.classList.remove('off');const list=box.querySelector('.rl');
+const CROWN='<svg class="cr" viewBox="0 0 24 14" aria-hidden="true"><path d="M2 13 1 3l6 4.500L12 0l5 7.500L23 3l-1 10z"/></svg>';let tab=2;async function board(t){if(t)tab=t;const box=$('rank');box.classList.remove('off');const list=box.querySelector('.rl');
   box.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',+b.dataset.t===tab));list.innerHTML='<p class="rm">…</p>';
   if(!D.onboard&&G&&G.st==='end'&&await Platform.submit(D.total,thisWeek())){D.onboard=true;save()}
   const now=tab,r=await Platform.rank(now,now===2?'week':'all');if(now!==tab)return;
   if(!r){list.innerHTML='<p class="rm">榜单暂时打不开</p>';box.querySelector('.me').innerHTML='';return}
-  list.innerHTML=r.list.length?r.list.map(x=>'<div class="rr'+(x.rank<4?' top':'')+'"><i>'+(+x.rank||'')+'</i>'+(/^(https?:)?\/\//.test(x.avatar||'')?'<img alt="" referrerpolicy="no-referrer" src="'+esc(x.avatar)+'">':'<span class="av"></span>')+'<b>'+esc(x.nickname||'')+'</b><em>'+(+x.score|0)+' 根</em></div>').join(''):'<p class="rm">还没有人上榜</p>';
+  list.innerHTML=r.list.length?r.list.map(x=>'<div class="rr'+(x.rank<4?' top r'+x.rank:'')+'"><i>'+(+x.rank||'')+'</i><span class="fa">'+(x.rank<4?CROWN:'')+(/^(https?:)?\/\//.test(x.avatar||'')?'<img alt="" referrerpolicy="no-referrer" src="'+esc(x.avatar)+'">':'<span class="av"></span>')+'</span>'+'<b>'+esc(x.nickname||'')+'</b><em>'+(+x.score|0)+' 根</em></div>').join(''):'<p class="rm">还没有人上榜</p>';
   const mine=now===2?thisWeek():D.total;box.querySelector('.me').innerHTML=(r.me?'第 '+r.me.rank+' 名':D.onboard?'未上榜':'登录后上榜')+'<b>'+mine+' 根</b>'+(r.total?'<small>'+r.total+' 人在劈</small>':'')}
 $('rank').onclick=e=>{const t=e.target.closest('[data-t]');if(t)return board(+t.dataset.t);if(e.target===$('rank')||e.target.closest('#rshut'))$('rank').classList.add('off')};
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
