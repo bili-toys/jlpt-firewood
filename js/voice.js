@@ -4,7 +4,7 @@
 const Voice=(()=>{
 const name=r=>[...r].map(c=>c.codePointAt(0).toString(16)).join('_')+'.mp3';// 与 tools/voice.py 一致
 let ctx=null,cur=null,curR=null,queued=false;const raw=new Map()/* 读音 → 下载中的 Promise<ArrayBuffer> */,buf=new Map()/* 读音 → AudioBuffer 或解码中的 Promise */;
-function init(getCtx){ctx=getCtx}
+function init(getCtx){ctx=getCtx;/* iPhone 的网页声音默认跟着静音开关走；原来的系统朗读不受开关影响，这里保持一致 */try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
 // 下载不需要声音环境：首页时就能先把第一捆下好；有了声音环境（玩家点过一下）再解码
 function fetchRaw(r){if(!raw.has(r))raw.set(r,fetch('voice/'+name(r)).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).catch(()=>{raw.delete(r);return null}));return raw.get(r)}
 function decode(r){if(buf.has(r))return buf.get(r);const a=ctx&&ctx();if(!a)return null;
