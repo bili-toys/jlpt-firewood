@@ -28,6 +28,8 @@
 | `js/fx.js` | 劈中的特效：木屑、扬尘、弧光，全部循环使用 |
 | `js/stow.js` | 入垛：第 k 块放哪儿、长什么样，碎块在飞行途中变成成品劈柴 |
 | `js/fruit.js` | 彩蛋：锤西瓜（瓜块、汁滴、汁迹、水雾、压扁的瓜皮碗） |
+| `js/voice.js` | 朗读：播放 `voice/` 下预先生成的音频，每捆开始时下载这一捆的词；没下载好就用系统朗读 |
+| `voice/` | 每个读音一个 mp3（VOICEVOX:東北ずん子），由 `tools/voice.py` 生成，文件名是读音各字码位的 16 进制 |
 | `js/yard.js` | three.js 院子：瞄准、斧头、镜头、倒下、码柴、词板、篝火 |
 | `js/platform.js` | 平台桥：分享、关注、充电、排行榜、作者名片、安全区 |
 | `js/poster.js` | 分享图 |
@@ -39,7 +41,9 @@
 
 彩蛋：每三捆里插一个西瓜，斧头翻过来用斧背锤，汁水四溅，屏幕上也挂几滴。读一遍“スイカ”、立一块词板，不算进十根、不进存档也不进柴垛。地址加 `?melon` 每捆都有。
 
-排行榜：榜 1 累计劈了多少根（总榜），榜 2 本周劈了多少根（周榜）。第一次在结尾点“排行”时才上报（平台会弹资料确认），之后每捆劈完自动报。不在 B站 里时不显示“排行”。成绩来自本地存档，改存档就能刷榜，平台只能撤销本人成绩。测试：`node test/rules.test.js && node test/wood.test.js && node test/stow.test.js`。
+排行榜：榜 1 累计劈了多少根（总榜），榜 2 本周劈了多少根（周榜）。第一次在结尾点“排行”时才上报（平台会弹资料确认），之后每捆劈完自动报。不在 B站 里时不显示“排行”。成绩来自本地存档，改存档就能刷榜，平台只能撤销本人成绩。测试：`node test/rules.test.js && node test/wood.test.js && node test/stow.test.js && node test/voice.test.js`。
+
+朗读：安卓 B站 App 的网页组件没有系统朗读，所以每个读音都预先生成了音频（VOICEVOX:東北ずん子，结尾页有署名，商用须保留）。词库改了以后，起 VOICEVOX 引擎再跑 `python3 tools/voice.py`，已有的会跳过。
 
 重新构建 three：`esbuild tools/three-entry.js --bundle --minify --format=iife --global-name=THREE --target=es2019 --legal-comments=inline --outfile=js/three.min.js`
 
