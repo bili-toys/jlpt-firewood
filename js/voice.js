@@ -14,7 +14,7 @@ const load=r=>{fetchRaw(r);return decode(r)};
 function prefetch(rs,decodeNow=true){for(const r of rs){fetchRaw(r);if(decodeNow)decode(r)}for(const m of[raw,buf])if(m.size>120)for(const k of[...m.keys()].slice(0,m.size-120))if(!rs.includes(k))m.delete(k)}
 function start(b,r){const a=ctx();const s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.onended=()=>{if(cur!==s)return;cur=null;if(queued){queued=false;start(b,r)}};cur=s;curR=r;s.start()}
 /* 同一个词连着劈：正在读就排一遍，读完再读；换了词就打断 */
-function play(r){const b=buf.get(r);if(!(b instanceof AudioBuffer))return false;const a=ctx&&ctx();if(!a||a.state!=='running')return false;
+function play(r){const b=buf.get(r);if(!(b instanceof AudioBuffer))return false;const a=ctx&&ctx();if(!a||a.state==='closed')return false;/* 切后台回来时还是 suspended，ctx() 已经在 resume，照样排上，恢复后就出声 */
   if(cur&&curR===r){queued=true;return true}stop();start(b,r);return true}
 function stop(){queued=false;if(cur){const s=cur;cur=null;try{s.stop()}catch(e){}}}
 return{init,prefetch,play,stop,name}})();

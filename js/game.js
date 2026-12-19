@@ -31,7 +31,7 @@ const SFX={
  thud(){tone(130,60,.2,'sine',.55,0,true);noise(.08,.3,420)},
  fire(){[294,370,440,587].forEach((f,i)=>tone(f,f,1.1,'sine',.06,i*.16,true));noise(.9,.22,500)},crackle(){noise(.02+Math.random()*.03,.1+Math.random()*.2,1800+Math.random()*2500)}};
 let voice=null;const findV=()=>{try{voice=speechSynthesis.getVoices().find(v=>/^ja([-_]|$)/i.test(v.lang))||null}catch(e){}};try{findV();speechSynthesis.addEventListener('voiceschanged',findV)}catch(e){}
-function speak(w,vol=1){if(!D.snd)return;/* 先用预先生成的音频，没下载好再用系统朗读 */if(vol&&Voice.play(w[1])){speak.w=w;return}try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
+function speak(w,vol=1){if(!D.snd)return;/* 先用预先生成的音频，没下载好再用系统朗读 */if(vol&&Voice.play(w[1])){speak.w=w;try{speechSynthesis.cancel()}catch(e){}return}Voice.stop();/* 两种朗读不叠在一起 */try{const u=new SpeechSynthesisUtterance(w[1]);u.lang='ja-JP';u.rate=.88;u.volume=vol;if(voice)u.voice=voice;if(w!==speak.w)speechSynthesis.cancel();speak.w=w;/* 同一个词连着劈就排队读完，换词才打断 */speechSynthesis.speak(u)}catch(e){}}
 const sndIcon=()=>{$('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="'+(D.snd?'M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10':'m16 9.500 5 5m0-5-5 5')+'"/></svg>'};
 /* ---------- 一捆 ---------- */
 let G=null;// {q 待劈, w 当前, st:'tidy'|'busy'|'set'|'log'|'swing'|'show'|'end', done:[w], chops, want:排队的一斧}
@@ -110,7 +110,7 @@ const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remov
 Voice.init(audio);sndIcon();support();Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))});$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);}catch(e){console.error(e);$('loading').classList.add('off');fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false;$('loading').classList.add('off');idle()},30));
 /* 首屏用不到的：西瓜彩蛋的两个脚本、第一捆的读音。按钮能点以后再取 */
 function idle(){plan();const add=src=>new Promise(r=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=r;document.body.appendChild(e)});
-  setTimeout(()=>Promise.all([add('js/fruit.js'),add('js/splash.js')]).then(()=>{try{SP=typeof Splash!=='undefined'&&Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}if(/[?&]melon\b/.test(location.search)&&NEXT&&!NEXT.b.some(w=>w.fruit))plan()}),600)}
+  setTimeout(()=>Promise.all([add('js/fruit.js'),add('js/splash.js')]).then(()=>{try{SP=typeof Splash!=='undefined'&&Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}if(NEXT&&!NEXT.b.some(w=>w.fruit)&&(NEXT.no%EGG===0||/[?&]melon\b/.test(location.search)))NEXT.b.splice(3+Math.random()*5|0,0,MELON)/* 选词时西瓜代码还没到：补插进去，词不变、已下载的读音照用 */}),600)}
 // 官方脚本异步加载：到了再问平台能力
 {const e=$('toysdk');if(e&&!window.toy)e.addEventListener('load',()=>Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))}))}
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
