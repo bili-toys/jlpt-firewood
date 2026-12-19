@@ -74,8 +74,9 @@ async function chop(px,py,onHit){const t=target(px,py);line.visible=false;if(!t)
   separate();drift(.05);fx.tick(.04,C,true);/* 定格的那一帧就已经炸开，而不是停在没动的样子 */const fell=down.length;for(const[o,s]of down)topple(o,s);
   {const n=lift.n;anim(.045,q=>{if(n===lift.n-1)axe.rotation.x=-.03-.13*q},'out').then(()=>{if(n===lift.n-1){lift.a=axe.rotation.x}})}lift(.065);return{through,left:stand.length,fell,thick}}
 /* 彩蛋：锤西瓜。墩子上只有一个瓜，点哪儿都锤正中 */
-async function melon(onLand){stand=[];vel=0;cur={r:.6,h:fruit.H,whole:1,ink:null};await fruit.drop(anim,()=>{onLand&&onLand();punch(.9,0);fx.dust(0,TOP+.06,0,5,.6,1.3)})}
-async function smash(onHit){if(!fruit.on())return{miss:true};line.visible=false;vel=0;lift.n++;await swing({x:0,z0:0,z1:0},true);onHit&&onHit();await fruit.squish(anim);stop=.085;punch(3.6,.22);fruit.burst(0,0);fx.dust(0,TOP+.1,.3,4,.7,1.6);still||scene.wave(1);fx.tick(.04,C,true);
+/* 西瓜的代码（fruit.js）不在首屏加载，第一次出西瓜时才建；建好先让显卡编译一遍材质，免得锤的那一下卡 */
+async function melon(onLand){if(!fruit){fruit=Fruit.build(S,TOP);try{G.compile(S,C)}catch(e){}}stand=[];vel=0;cur={r:.6,h:fruit.H,whole:1,ink:null};await fruit.drop(anim,()=>{onLand&&onLand();punch(.9,0);fx.dust(0,TOP+.06,0,5,.6,1.3)})}
+async function smash(onHit){if(!fruit||!fruit.on())return{miss:true};line.visible=false;vel=0;lift.n++;await swing({x:0,z0:0,z1:0},true);onHit&&onHit();await fruit.squish(anim);stop=.085;punch(3.6,.22);fruit.burst(0,0);fx.dust(0,TOP+.1,.3,4,.7,1.6);still||scene.wave(1);fx.tick(.04,C,true);
   {const n=lift.n;anim(.05,q=>{if(n===lift.n-1)axe.position.y-=.004},'out')}lift(.12);return{left:0}}
 // 只拿掉这一块的网格，烙字材质留给劈出来的两块
 function free1(g){S.remove(g);g.traverse(m=>m.geometry&&m.geometry.dispose())}
@@ -108,7 +109,7 @@ function setBillet(k,on){const s=Stow.slot(k);Stow.place(s,HD).updateMatrix();he
 // 直接摆成 n 块的样子，没有动画
 function stock(n){if(!heap)makeHeap();stackN=Math.min(CAP,Math.max(0,n|0));for(let k=0;k<CAP;k++)setBillet(k,k<stackN)}
 /* 收柴：词板先收走，碎柴再左右分流入垛，全部落定才算完 */
-async function gather(){const b=plank,ps=fallen,from=stackN;plank=null;fallen=[];const jobs=[fruit.clear(anim)];if(b)jobs.push(anim(.18,q=>{b.position.y=TOP+.66-q*.35;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
+async function gather(){const b=plank,ps=fallen,from=stackN;plank=null;fallen=[];const jobs=[fruit&&fruit.clear(anim)];if(b)jobs.push(anim(.18,q=>{b.position.y=TOP+.66-q*.35;b.scale.setScalar(Math.max(.01,1-q))},'in').then(()=>free(b)));
   if(ps.length){const M=Wood.mats();let ink=null;const my=batch=Stow.run(ps,from,{scene:S,mats:[M.bark,M.end,M.inner],anim,onLand:(s,i)=>{if(!s.over)setBillet(s.k,true);dispatchEvent(new CustomEvent('woodstack',{detail:i}))}});
     for(const o of ps){o.traverse(m=>{if(!m.geometry)return;m.geometry.dispose();if(m.material.userData&&m.material.userData.own)ink=m.material});S.remove(o)}if(ink){ink.map.dispose();ink.dispose()}// 残字不带进柴垛
     stackN=Math.min(CAP,from+ps.length);jobs.push(my.done)}await Promise.all(jobs)}
@@ -118,16 +119,16 @@ let block,pit,burn=1;
 function douse(){if(!fireOn)return Promise.resolve();burn=.999;const g=pit;return anim(.22,q=>{burn=1-q;if(g&&!still){g.scale.setScalar(1-.22*q);g.position.y=-.25*q}},'out')}
 function fire(on){burn=1;if(!on)for(const o of flames)o.material.opacity=0;if(!!fireOn!==!!on)glow.intensity=0;fireOn=on?1:0;block.visible=!on;fx.clear();line.visible=false;if(pit){free(pit);pit=null}if(on){pit=new T.Group();for(let i=0;i<6;i++){const a=i/6*6.283,m=part(Wood.split(Wood.section(.5,20,.05,i+3),0,1)[0],1.1,.5);m.position.set(Math.cos(a)*.34,.34,Math.sin(a)*.34);m.quaternion.identity();m.rotation.order='YXZ';m.rotation.set(.62,-a-Math.PI/2,0);m.scale.setScalar(.6);pit.add(m)}for(let i=0;i<11;i++){const a=i/11*6.283;const s=add(new T.SphereGeometry(.17,7,5),std('#77727a',{flatShading:true}),Math.cos(a)*.86,.06,Math.sin(a)*.86,pit);s.scale.y=.7;s.rotation.y=i}S.add(pit)}}
 // 重来：取消所有进行中的动画（它们的后续步骤不再执行），清掉全部木头
-function reset(){if(batch)batch.cancel();batch=null;tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);stand=[];fallen=[];plank=cur=null;axe.visible=false;vel=stop=pu=pv=ro=rv=0;lift.n++;fruit.reset();fire(false)}
+function reset(){if(batch)batch.cancel();batch=null;tw.length=0;for(const o of S.children.slice())if(o.userData.prop)free(o);stand=[];fallen=[];plank=cur=null;axe.visible=false;vel=stop=pu=pv=ro=rv=0;lift.n++;fruit&&fruit.reset();fire(false)}
 /* ---------- 主循环 ---------- */
 function init(canvas,reduced){cv=canvas;still=reduced;G=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});G.shadowMap.enabled=true;G.toneMapping=T.ACESFilmicToneMapping;G.toneMappingExposure=1.05;S=new T.Scene();S.fog=new T.Fog('#dcebdc',13,44);C=new T.PerspectiveCamera(45,1,.1,90);
   scene=Scenery.build(S,TOP);
-  fx=Fx.build(S,TOP);fruit=Fruit.build(S,TOP);block=Wood.piece(Wood.section(.98,30,.07,4),TOP,.98,true);S.add(block);line=new T.Group();{const g=new T.BoxGeometry(.022,.006,1),e=new T.MeshBasicMaterial({color:'#c44830'}),m=new T.MeshBasicMaterial({color:'#c44830',transparent:true,opacity:.18,depthWrite:false});line.add(new T.Mesh(g,e),new T.Mesh(g,e),new T.Mesh(g,m))}line.visible=false;S.add(line);makeAxe();makeFire();light(0);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispatchEvent(new Event('yardlost'))});resize();requestAnimationFrame(frame)}
+  fx=Fx.build(S,TOP);block=Wood.piece(Wood.section(.98,30,.07,4),TOP,.98,true);S.add(block);line=new T.Group();{const g=new T.BoxGeometry(.022,.006,1),e=new T.MeshBasicMaterial({color:'#c44830'}),m=new T.MeshBasicMaterial({color:'#c44830',transparent:true,opacity:.18,depthWrite:false});line.add(new T.Mesh(g,e),new T.Mesh(g,e),new T.Mesh(g,m))}line.visible=false;S.add(line);makeAxe();makeFire();light(0);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispatchEvent(new Event('yardlost'))});resize();requestAnimationFrame(frame)}
 function resize(){const r=cv.getBoundingClientRect();W=Math.max(1,r.width);HH=Math.max(1,r.height);G.setPixelRatio(Math.min(devicePixelRatio||1,2)*(slow?.7:1));G.setSize(W,HH,false);lens()}
 function frame(now){requestAnimationFrame(frame);if(document.hidden||paused){last=now;return}const raw=(now-last)/1000;last=now;let dt=Math.min(.05,raw);t+=dt;if(stop>0){stop-=dt;dt*=.06}if(vel){spin(vel*dt);vel*=Math.exp(-dt/.12);if(Math.abs(vel)<.02)vel=0}scene.tick(t,raw<.2?raw:dt,still);if(raw<.2){bad=raw>.026?bad+1:Math.max(0,bad-.5);if(bad>70&&!slow){slow=1;scene.thin();resize()}}
   drift(dt);for(const o of tw.slice()){o.t+=dt;if(o.t<0)continue;const q=Math.min(1,o.t/o.d);o.f(o.e(q));if(q>=1){tw.splice(tw.indexOf(o),1);o.r()}}
   if(Math.abs(kTo-k)>.0005){k+=(kTo-k)*Math.min(1,dt*1.1);light(k)}
-  fx.tick(dt,C,block.visible);fruit.tick(dt);
+  fx.tick(dt,C,block.visible);fruit&&fruit.tick(dt);
   flames.forEach((o,i)=>{const a=o.material;if(burn<1)a.opacity=Math.min(a.opacity,.23*burn*burn);else a.opacity+=((fireOn?.23:0)-a.opacity)*dt*3;o.visible=a.opacity>.01;const f=1+.22*Math.sin(t*(7+i)+i*2)+.12*Math.sin(t*17+i);o.scale.set(.9+.12*Math.sin(t*5+i),f*(1.25-Math.abs(i-3)*.17),1);o.rotation.z=Math.sin(t*3+i)*.09});
   if(fireOn)glow.position.set(0,1.2,.5);else glow.position.set(-1.25,2.95,.25);/* 傍晚照亮木头上的字 */glow.color.set(fireOn?'#ff8a35':'#ffd9a8');glow.intensity+=((fireOn?16+Math.sin(t*11)*2.6+Math.sin(t*23)*2:scene.glow*(13+Math.sin(t*5)*.5))-glow.intensity)*Math.min(1,dt*6);if(burn<1)glow.intensity=Math.min(glow.intensity,16*burn);
   const sp=sparks.geometry.attributes.position;sparks.visible=!!fireOn&&burn===1;if(sparks.visible){for(let i=0;i<sp.count;i++){let y=sp.getY(i)+dt*(.7+i%5*.25),x=sp.getX(i)+Math.sin(t*2+i)*dt*.25;if(y>3.4||y<0){y=rr(.3,.9);x=rr(-.2,.2);sp.setZ(i,rr(-.2,.2))}sp.setX(i,x);sp.setY(i,y)}sp.needsUpdate=true}

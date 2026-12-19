@@ -63,7 +63,7 @@ async function melon(){const run=G,w=G.w;G.st='swing';SFX.swing();hint('');
   await Promise.all([Yard.board(w[0],w[1],w[2]),new Promise(r=>{const id=setTimeout(r,2000);G.skip=()=>{if(performance.now()-from>1100){clearTimeout(id);r()}}})]);if(G!==run)return;G.skip=null;next()}
 // 屏幕上的西瓜汁见 splash.js；画布准备好以后才建
 let SP=null;
-async function finish(){const run=G;G.st='end';SP&&SP.clear();if(D.onboard)Platform.submit(D.total,thisWeek());Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
+async function finish(){const run=G;G.st='end';SP&&SP.clear();setTimeout(plan,1200)/* 等篝火点起来再下，不跟火光抢 */;if(D.onboard)Platform.submit(D.total,thisWeek());Platform.prepare().then(()=>G===run&&support());hint('');Yard.dusk(1);Yard.pose('fire',2.1);await wait(900);if(G!==run)return;Yard.fire(true);SFX.fire();await wait(1500);if(G!==run)return;const L=G.done;
   $('end').firstElementChild.innerHTML='<div class="list">'+L.map((d,i)=>'<button class="row" data-i="'+i+'"><b lang="ja">'+esc(d[0])+'</b><span lang="ja">'+(d[0]===d[1]?'':esc(d[1]))+'</span><small>'+esc(d[2])+'</small></button>').join('')+'</div><div id="sup"></div><button class="big again" id="more">再劈一捆</button><p class="credit">朗读 VOICEVOX:東北ずん子</p>';
   $('end').querySelectorAll('.row').forEach(b=>b.onclick=()=>{speak.w=null;speak(L[b.dataset.i])});$('more').onclick=begin;support();$('end').classList.remove('off')}
 /* 品牌引导：分享 / 关注 / 充电。不挡“再劈一捆”，也不拿它换东西 */
@@ -88,8 +88,11 @@ $('rank').onclick=e=>{const t=e.target.closest('[data-t]');if(t)return board(+t.
 let tt=0;function toast(s){$('toast').textContent=s;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',2600)}
 // 从结尾重开：熄火 → 一闪而过的暗场里换回木墩 → 亮起来
 const veil=v=>$('veil').style.opacity=v;
-async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';SP&&SP.clear();const b=Rules.bundle(WORDS,D.seen,D.rec,D.run+1);if((D.run+1)%EGG===0||/[?&]melon\b/.test(location.search))b.splice(3+Math.random()*5|0,0,MELON);Voice.prefetch(b.map(w=>w[1]));G={no:D.run+1,q:b,size:b.filter(w=>!w.fruit).length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
-function title(){SP&&SP.clear();Voice.stop();G=null;veil(0);gloss();P=null;shut();$('rank').classList.add('off');Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
+/* 下一捆提前选好：首页时选第一捆，篝火时选下一捆，读音趁这段时间先下载。选词只看存档，劈完之前存档不会再变 */
+let NEXT=null;const eggOK=()=>typeof Fruit!=='undefined'/* 顶层 const 不挂在 window 上 */;
+function plan(){const no=D.run+1,b=Rules.bundle(WORDS,D.seen,D.rec,no);if(eggOK()&&(no%EGG===0||/[?&]melon\b/.test(location.search)))b.splice(3+Math.random()*5|0,0,MELON);NEXT={no,b};Voice.prefetch(b.map(w=>w[1]),!!AC);return NEXT}
+async function begin(){if(G&&G.st!=='end')return;/* 按钮淡出时又点了一下：已经开始了，不重来 */const ended=!!G&&G.st==='end';SP&&SP.clear();const b=NEXT&&NEXT.no===D.run+1?NEXT.b:plan().b;NEXT=null;Voice.prefetch(b.map(w=>w[1]));G={no:D.run+1,q:b,size:b.filter(w=>!w.fruit).length,done:[],chops:0,st:'busy',want:null};const run=G;$('end').classList.add('off');$('title').classList.add('off');$('hud').style.visibility='';hint('');prog();if(ended){Yard.douse();await Yard.anim(.14,veil,'lin',.12);if(G!==run)return}Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);if(ended)Yard.anim(.18,q=>veil(1-q),'out');await Yard.pose('work',ended?.94:1.2);if(G===run)next()}
+function title(){SP&&SP.clear();Voice.stop();NEXT=null;G=null;veil(0);gloss();P=null;shut();$('rank').classList.add('off');Yard.aim();try{speechSynthesis.cancel()}catch(e){}$('end').classList.add('off');hint('');$('hud').style.visibility='hidden';Yard.reset();Yard.stock(D.stackCount);Yard.dusk(0);Yard.pose('title',1.1);$('title').classList.remove('off')}
 /* ---------- 输入：左右拖动转，点一下劈。手指按下先显示落斧线 ---------- */
 let P=null;// 按下时就认准是哪根柴：新柴还在往下落时按住的，落地后松手不算
 const ready=()=>G&&(G.st==='log'||G.st==='set'),mine=()=>ready()||G&&G.st==='swing'?G.w:null;const cv=$('cv'),can=()=>G&&(G.st==='log'||G.st==='swing');
@@ -104,6 +107,11 @@ $('trank').onclick=()=>board();$('go').onclick=()=>{audio();speak(['','あ'],0);
 addEventListener('keydown',e=>{if(!G||e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(G.st==='log')Yard.spin(e.key==='ArrowLeft'?-.12:.12)}else if(e.key===' '&&!e.repeat){e.preventDefault();chop()}});
 setInterval(()=>{if(G&&G.st==='end'&&!document.hidden&&Math.random()<.5)SFX.crackle()},170);
 const fail=s=>{$('fail').firstElementChild.innerHTML=s;$('fail').classList.remove('off')};addEventListener('yardlost',()=>fail('画面中断了'));
-Voice.init(audio);sndIcon();support();Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))});$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);try{SP=Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}}catch(e){console.error(e);$('loading').classList.add('off');fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false;$('loading').classList.add('off')},30));
+Voice.init(audio);sndIcon();support();Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))});$('hud').style.visibility='hidden';requestAnimationFrame(()=>setTimeout(()=>{try{Yard.init(cv,REDUCED);Yard.stock(D.stackCount);}catch(e){console.error(e);$('loading').classList.add('off');fail('这台设备打不开，换个浏览器试试');return}new ResizeObserver(Yard.resize).observe(cv);$('go').disabled=false;$('loading').classList.add('off');idle()},30));
+/* 首屏用不到的：西瓜彩蛋的两个脚本、第一捆的读音。按钮能点以后再取 */
+function idle(){plan();const add=src=>new Promise(r=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=r;document.body.appendChild(e)});
+  setTimeout(()=>Promise.all([add('js/fruit.js'),add('js/splash.js')]).then(()=>{try{SP=typeof Splash!=='undefined'&&Splash.make($('splat'))}catch(e){/* 没有 WebGL2 就不要屏幕汁水 */}if(/[?&]melon\b/.test(location.search)&&NEXT&&!NEXT.b.some(w=>w.fruit))plan()}),600)}
+// 官方脚本异步加载：到了再问平台能力
+{const e=$('toysdk');if(e&&!window.toy)e.addEventListener('load',()=>Platform.prepare().then(()=>{support();if(D.onboard)Platform.mine().then(([a,w])=>catchUp(a,w))}))}
 if(/[?&]debug\b/.test(location.search))window.__t={get G(){return G},D};
 })();

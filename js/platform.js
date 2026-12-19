@@ -10,7 +10,7 @@ const SITE={mid:'7751104',slug:'jlpt-firewood',charge:600};
 let app=false,rk=false,author=null,qr=null,asked=null;const toy=()=>window.toy;
 const ask=(f,ms=4000)=>Promise.race([new Promise(r=>r(f())).catch(()=>null),new Promise(r=>setTimeout(r,ms,null))]);
 // 提前问好能力、名片和二维码：跳转和充电必须在点击里立刻调用，不能等。每次打开页面只问一遍
-function prepare(){const t=toy();if(!t)return Promise.resolve();return asked||(asked=Promise.all([
+function prepare(){const t=toy();if(!t)return Promise.resolve();hook();return asked||(asked=Promise.all([
   ask(()=>t.isSupport('share')).then(v=>{app=!!v}),
   ask(()=>t.isSupport('submitScore')).then(v=>{rk=!!v}),
   ask(()=>t.getAuthorProfile()).then(p=>{if(p&&p.status==='ok'&&p.data)author={name:p.data.nickname||'',face:/^(https?:)?\/\//.test(p.data.avatar||'')?p.data.avatar:'',charge:!!p.data.charging}}),
@@ -36,5 +36,5 @@ async function rank(board,period){const t=toy();if(!t||!rk)return null;let r=awa
 async function mine(){const t=toy();if(!t||!rk)return[null,null];const q=(board,period)=>ask(()=>t.getMyRank({board,period}),6000).then(m=>m&&m.ranked?+m.score||0:null);return Promise.all([q(1,'all'),q(2,'week')])}
 /* 安全区：App 里以容器给的为准，其他环境用浏览器自带的 */
 function inset(s){if(!s||!s.safeArea)return;for(const k of['top','bottom'])document.documentElement.style.setProperty('--s'+k[0],(+s.safeArea[k]||0)+'px')}
-if(toy()){try{toy().onContainerChange(inset)}catch(e){}/* 网页端没有容器，会直接抛错 */}
+let hooked=false;function hook(){if(hooked||!toy())return;hooked=true;try{toy().onContainerChange(inset)}catch(e){}/* 网页端没有容器，会直接抛错 */}
 return{prepare,submit,rank,mine,ranks:()=>rk,shareLink,sharePicture,follow,charge,author:()=>author,qr:()=>qr&&qr.img,inApp:()=>app,SITE}})();

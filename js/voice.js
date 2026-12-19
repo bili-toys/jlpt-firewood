@@ -3,12 +3,15 @@
    Voice.init(取 AudioContext 的函数) prefetch(读音[]) play(读音) → 是否已经放出声音 stop() */
 const Voice=(()=>{
 const name=r=>[...r].map(c=>c.codePointAt(0).toString(16)).join('_')+'.mp3';// 与 tools/voice.py 一致
-let ctx=null,cur=null,curR=null,queued=false;const buf=new Map()/* 读音 → AudioBuffer 或 Promise */;
+let ctx=null,cur=null,curR=null,queued=false;const raw=new Map()/* 读音 → 下载中的 Promise<ArrayBuffer> */,buf=new Map()/* 读音 → AudioBuffer 或解码中的 Promise */;
 function init(getCtx){ctx=getCtx}
-function load(r){if(buf.has(r))return buf.get(r);const a=ctx&&ctx();if(!a)return null;
-  const p=fetch('voice/'+name(r)).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no)))/* 旧 Safari 只认回调写法 */.then(b=>{buf.set(r,b);return b},()=>{buf.delete(r);return null});buf.set(r,p);return p}
+// 下载不需要声音环境：首页时就能先把第一捆下好；有了声音环境（玩家点过一下）再解码
+function fetchRaw(r){if(!raw.has(r))raw.set(r,fetch('voice/'+name(r)).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).catch(()=>{raw.delete(r);return null}));return raw.get(r)}
+function decode(r){if(buf.has(r))return buf.get(r);const a=ctx&&ctx();if(!a)return null;
+  const p=fetchRaw(r).then(b=>b&&new Promise((ok,no)=>a.decodeAudioData(b.slice(0),ok,no)))/* 旧 Safari 只认回调写法 */.then(b=>{if(b)buf.set(r,b);else buf.delete(r);return b},()=>{buf.delete(r);return null});buf.set(r,p);return p}
+const load=r=>{fetchRaw(r);return decode(r)};
 // 太多就丢掉最早的，免得越玩越占内存
-function prefetch(rs){for(const r of rs)load(r);if(buf.size>120)for(const k of[...buf.keys()].slice(0,buf.size-120))if(!rs.includes(k))buf.delete(k)}
+function prefetch(rs,decodeNow=true){for(const r of rs){fetchRaw(r);if(decodeNow)decode(r)}for(const m of[raw,buf])if(m.size>120)for(const k of[...m.keys()].slice(0,m.size-120))if(!rs.includes(k))m.delete(k)}
 function start(b,r){const a=ctx();const s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.onended=()=>{if(cur!==s)return;cur=null;if(queued){queued=false;start(b,r)}};cur=s;curR=r;s.start()}
 /* 同一个词连着劈：正在读就排一遍，读完再读；换了词就打断 */
 function play(r){const b=buf.get(r);if(!(b instanceof AudioBuffer))return false;const a=ctx&&ctx();if(!a||a.state!=='running')return false;
